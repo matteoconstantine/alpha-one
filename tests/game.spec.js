@@ -19,6 +19,49 @@ test('change settings, view the field guide, and persist the selected operation'
   await page.reload();
   await expect(page.locator('#levels [aria-pressed=true]')).toHaveText('Specialist');
   await expect(page.locator('#maps [aria-pressed=true]')).toContainText('Sunfall');
+  for (const [width, height] of [
+    [640, 400],
+    [800, 500],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator('.deploy')).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('play through the round timers and save a completed match across a reload', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(180000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 640, height: 400 });
+  // Supply one second per animation frame after deployment. All bot decisions,
+  // control handling, scoring and phase changes still run at the full 60 Hz.
+  await page.addInitScript(() => {
+    const request = window.requestAnimationFrame.bind(window);
+    let simulatedTime = 0;
+    window.requestAnimationFrame = (callback) =>
+      request((now) => {
+        if (!document.getElementById('game')?.hidden && document.getElementById('game')) {
+          simulatedTime = Math.max(now, simulatedTime + 1000);
+          callback(simulatedTime);
+        } else callback(now);
+      });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Graphics').selectOption('0');
+  await page.getByText('Done').click();
+  await page.getByText('Recruit').click();
+  await page.locator('.deploy').click();
+  await expect(page.locator('#round.over')).toBeVisible({ timeout: 155000 });
+  await page.screenshot({ path: testInfo.outputPath('result.png') });
+  await page.getByRole('button', { name: 'Main menu' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Career' }).click();
+  await expect(page.locator('.history')).toHaveCount(1);
+  await expect(page.locator('.history')).toContainText('Blackridge');
+  expect(errors).toEqual([]);
 });
 
 for (const [index, name] of ['Blackridge', 'Port Ember', 'Sunfall'].entries()) {

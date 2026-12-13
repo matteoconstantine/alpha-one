@@ -15,25 +15,42 @@ const defaults = {
   history: [],
 };
 
-export function load() {
+const validIndex = (i) => [0, 1, 2].includes(i);
+function validMatch(m) {
+  return (
+    validIndex(m?.map) &&
+    validIndex(m.difficulty) &&
+    Number.isInteger(m.delta) &&
+    Array.isArray(m.score) &&
+    m.score.length === 2 &&
+    m.score.every(Number.isInteger)
+  );
+}
+
+export function load(storage) {
+  const profile = { ...defaults, history: [] };
   try {
-    const data = JSON.parse(localStorage.getItem(key));
-    if (
-      data &&
-      [0, 1, 2].includes(data.map) &&
-      [0, 1, 2].includes(data.difficulty) &&
-      Array.isArray(data.history)
-    )
-      return { ...defaults, ...data };
+    const data = JSON.parse((storage ?? localStorage).getItem(key));
+    if (!data) return profile;
+    for (const name of ['map', 'difficulty', 'quality'])
+      if (validIndex(data[name])) profile[name] = data[name];
+    for (const name of ['rating', 'wins', 'matches', 'kills', 'deaths', 'rescues', 'volume', 'sensitivity']) {
+      const value = data[name];
+      if (Number.isSafeInteger(value) && value >= 0) profile[name] = value;
+    }
+    profile.volume = Math.min(100, profile.volume);
+    profile.sensitivity = Math.max(1, Math.min(100, profile.sensitivity));
+    profile.muted = data.muted === true;
+    if (Array.isArray(data.history)) profile.history = data.history.filter(validMatch).slice(0, 5);
   } catch {
     /* Storage is optional in private browsing. */
   }
-  return { ...defaults };
+  return profile;
 }
 
-export function save(profile) {
+export function save(profile, storage) {
   try {
-    localStorage.setItem(key, JSON.stringify(profile));
+    (storage ?? localStorage).setItem(key, JSON.stringify(profile));
     return true;
   } catch {
     return false;
