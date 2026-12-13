@@ -231,3 +231,38 @@ test('seeded replays reproduce bot navigation and combat on every map', () => {
   }
   for (const map of maps) assert.deepEqual(replay(map), replay(map));
 });
+
+test('Specialists split up on a report, but the report never tracks a moving player', () => {
+  const m = arena([], 2);
+  const spotter = m.agents[6],
+    ally = m.agents[7];
+  Object.assign(spotter, { x: 20, z: 30, scan: 0 });
+  Object.assign(ally, { x: 10, z: 30, yaw: 0 });
+  m.perceive(spotter, dt);
+  assert.equal(spotter.target, m.player);
+  assert.equal(ally.target, null);
+  assert.equal(ally.memory.x, 20);
+  assert.equal(m.destination(ally, dt), ally.memory.via);
+  assert.equal(Math.abs(ally.memory.via.x - 20), 5);
+  m.player.x = 28;
+  assert.equal(ally.memory.x, 20);
+});
+
+test('complete unassisted matches on every map and difficulty without stalling', () => {
+  for (const map of maps)
+    for (const difficulty of [0, 1, 2]) {
+      const m = new Match(map, difficulty, seed(442 + difficulty));
+      const budget = 7 * (20 + 105 + 5) * 60;
+      for (let frame = 0; frame < budget && m.phase !== 'over'; frame++) {
+        m.step(dt, { forward: 1, fire: true, use: true });
+        if (frame % 60 === 0)
+          for (const a of [...m.agents, m.hostage]) {
+            assert.ok(a.x >= 0 && a.z >= 0 && a.x <= map.width && a.z <= map.depth);
+            assert.ok(a.hp >= 0 && a.hp <= 100);
+          }
+      }
+      assert.equal(m.phase, 'over', `${map.name}: ${difficulty}`);
+      assert.equal(m.score[m.winner], 4);
+      assert.equal(m.score[0] + m.score[1], m.round);
+    }
+});

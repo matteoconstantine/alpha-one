@@ -328,6 +328,7 @@ export class Match {
         replan: 0,
         target: null,
         memory: null,
+        shelter: null,
         reaction: 0,
         scan: a.id * 0.012,
         report: 0,
@@ -567,8 +568,20 @@ export class Match {
           ally.team === a.team &&
           !ally.target &&
           distance(a, ally) < a.skill.cooperation
-        )
+        ) {
           ally.memory = { ...a.memory };
+          // Only some responders take the direct route. The others approach
+          // from an offset based on the report, never a live enemy position.
+          if (ally.id % 2 && a.skill.cooperation > 20) {
+            const flank = bearing(a, a.memory);
+            const offset = ally.id % 4 === 1 ? -5 : 5;
+            const spot = {
+              x: a.memory.x + Math.cos(flank) * offset,
+              z: a.memory.z + Math.sin(flank) * offset,
+            };
+            if (walkable(this.map, spot)) ally.memory.via = spot;
+          }
+        }
       }
     }
   }
@@ -585,6 +598,10 @@ export class Match {
   destination(a, dt) {
     const { hostage: h, map } = this;
     if (h.leader === a) return map.exit;
+    if (a.memory?.via) {
+      if (distance(a, a.memory.via) > 0.6) return a.memory.via;
+      delete a.memory.via;
+    }
     if (a.memory && distance(a, a.memory) > 0.6) return a.memory;
     if (!a.team && !h.leader && (!this.player.alive || this.timer < ROUND_SECONDS - 21)) {
       const leader = this.agents.find((b) => b !== this.player && !b.team && b.alive);
@@ -635,6 +652,19 @@ export class Match {
     if (distance(a, next) < 0.001) a.path.shift();
   }
 
+  findShelter(a) {
+    // Search the nearby graph once, when a reload begins. A remembered
+    // observation is enough to choose a sheltered corner, not to fire.
+    let best = a.skill.cooperation > 20 ? 7 : 4;
+    for (const node of this.graph) {
+      const gap = distance(node, a);
+      if (gap >= best || !passable(this.map, a, node)) continue;
+      if (clear(this.map, node, a.memory, 0, EYE)) continue;
+      best = gap;
+      a.shelter = point(node);
+    }
+  }
+
   bot(a, dt) {
     // Yield to nearby actors without blocking the player in a narrow passage.
     for (const other of this.agents) {
@@ -649,7 +679,11 @@ export class Match {
     const b = a.target;
     a.aim = !!b;
     let look;
-    if (b) {
+    if (!a.reload) a.shelter = null;
+    if (a.shelter) {
+      this.navigate(a, a.shelter, dt, 3.4, 0.15, 0.3);
+      look = a.memory || a.shelter;
+    } else if (b) {
       look = b;
       // Move off a blocked line, and avoid stacking at doorways.
       const side = Math.sin(2 * this.timer + a.id) > 0 ? 1 : -1;
@@ -670,7 +704,10 @@ export class Match {
       this.noise(a, 0.42);
       a.footstep = 0.4;
     }
-    if (!a.ammo || (!b && a.ammo < WEAPONS[a.weapon].mag / 2)) this.beginReload(a);
+    if (!a.reload && (!a.ammo || (!b && a.ammo < WEAPONS[a.weapon].mag / 2))) {
+      this.beginReload(a);
+      if (a.reload && a.memory && a.skill.cooperation) this.findShelter(a);
+    }
     if (b && !a.reaction && Math.abs(delta) <= turn) this.fire(a);
   }
 
