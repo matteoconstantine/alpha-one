@@ -8,7 +8,8 @@ const steel = 0x39464a,
   ink = 0x17252a;
 const themes = {
   blackridge: {
-    sky: '#648398',
+    sky: 'mist',
+    rotation: 2.45,
     haze: '#cfdfdf',
     fog: 0.021,
     sun: [-28, 36, -16],
@@ -17,7 +18,8 @@ const themes = {
     floor: '#868886',
   },
   'port-ember': {
-    sky: '#3f6993',
+    sky: 'dusk',
+    rotation: 0.18,
     haze: '#ffdfbf',
     fog: 0.012,
     sun: [33, 24, -18],
@@ -26,7 +28,8 @@ const themes = {
     floor: '#828287',
   },
   sunfall: {
-    sky: '#137ec4',
+    sky: 'clouds',
+    rotation: 1.7,
     haze: '#c3ecff',
     fog: 0.009,
     sun: [-22, 40, 19],
@@ -66,7 +69,7 @@ function noise(ctx, size, amount, rand) {
   ctx.globalAlpha = 1;
 }
 
-function lightAndSky(scene, t, rand) {
+function lightAndSky(scene, t, panorama) {
   scene.background = new THREE.Color(t.haze);
   scene.fog = new THREE.FogExp2(t.haze, t.fog);
   const sun = new THREE.DirectionalLight(t === themes['port-ember'] ? 0xffd8a7 : 0xffefd6, t.power);
@@ -81,42 +84,23 @@ function lightAndSky(scene, t, rand) {
   sun.shadow.radius = 2;
   scene.add(sun, sun.target, new THREE.HemisphereLight(0xcee4ff, 0xc2a488, t.ambient));
 
-  const ctx = canvas(1024, 512);
-  for (let i = 4; i <= 256; i *= 2) noise(ctx, i, 1.6 / Math.sqrt(i), rand);
-  const img = ctx.getImageData(0, 0, 1024, 512);
-  const rgb = (color) =>
-    new THREE.Color(color)
-      .convertLinearToSRGB()
-      .toArray()
-      .map((v) => 255 * v);
-  const top = rgb(t.sky),
-    haze = rgb(t.haze);
-  for (let y = 0; y < 512; y++) {
-    const v = THREE.MathUtils.clamp(1 - y / 256, 0, 1);
-    const fade = 1 - Math.exp(-5 * v);
-    for (let i = y * 4096; i < (y + 1) * 4096; i += 4) {
-      const cloud = THREE.MathUtils.smoothstep(img.data[i], 126, 156) * fade * (1 - v);
-      for (let j = 0; j < 3; j++)
-        img.data[i + j] = (top[j] * fade + haze[j] * (1 - fade)) * (1 - cloud) + cloud * 255;
-      img.data[i + 3] = 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
+  panorama.colorSpace = THREE.SRGBColorSpace;
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(155, 40, 25),
     new THREE.MeshBasicMaterial({
-      map: texture(ctx, 1),
+      map: panorama,
       side: THREE.BackSide,
       fog: false,
       depthWrite: false,
     }),
   );
   sky.position.set(23, 0, 27);
+  sky.rotation.y = t.rotation;
   sky.renderOrder = -1;
   scene.add(sky);
 }
 
-function ground(scene, map, t, rand, aniso) {
+function ground(scene, map, t, rand, aniso, scans) {
   const { width: w, depth: d, exit } = map;
   const paving = map.id === 'sunfall';
   const ctx = canvas(2048);
@@ -203,10 +187,31 @@ function ground(scene, map, t, rand, aniso) {
     ctx.fillStyle = i % 2 ? '#18120f36' : '#fefce624';
     ctx.fillRect(rand() * 2048, rand() * 2048, rand() * 3, rand() * 2);
   }
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, d),
-    new THREE.MeshLambertMaterial({ map: texture(ctx, aniso) }),
-  );
+  // The painted markings span the whole map; the scan repeats every four
+  // metres. Reuse the normal map's UV transform for the fine aggregate.
+  const detail = scans.yard,
+    normalMap = scans['yard-normal'];
+  normalMap.repeat.set(w / 4, d / 4);
+  const material = new THREE.MeshPhongMaterial({
+    map: texture(ctx, aniso),
+    normalMap,
+    normalScale: new THREE.Vector2(0.58, 0.58),
+    specular: 0x31383f,
+    shininess: 14,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.aggregate = { value: detail };
+    shader.fragmentShader =
+      'uniform sampler2D aggregate;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+       float grain = texture2D(aggregate, vNormalMapUv).r;
+       diffuseColor.rgb *= clamp(1.0 + (grain - 0.72) * 2.1, 0.25, 1.5);`,
+      );
+  };
+  material.addEventListener('dispose', () => detail.dispose());
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material);
   floor.rotation.x = -tau / 4;
   floor.position.set(w / 2, 0, d / 2);
   floor.receiveShadow = true;
@@ -215,7 +220,7 @@ function ground(scene, map, t, rand, aniso) {
 
 // Static batches: transform primitives once, with per-vertex tint and metre-based
 // UVs. Buildings, fittings and scenery share textures, even across paint colors.
-function geometry(scene, rand, aniso) {
+function geometry(scene, rand, aniso, scans) {
   const cube = new THREE.BoxGeometry(),
     shapes = new Map(),
     batches = new Map();
@@ -335,10 +340,19 @@ function geometry(scene, rand, aniso) {
         }
       }
       const options = { vertexColors: true, side: THREE.DoubleSide, map: texture(ctx, aniso) };
-      const mat = type === 'light' ? new THREE.MeshBasicMaterial(options) : new THREE.MeshLambertMaterial(options);
+      if (type === 'fir') {
+        scans.fir.colorSpace = THREE.SRGBColorSpace;
+        Object.assign(options, { map: scans.fir, alphaTest: 0.46 });
+      }
+      if (type === 'concrete') {
+        scans.wall.colorSpace = THREE.SRGBColorSpace;
+        Object.assign(options, { map: scans.wall, normalMap: scans['wall-normal'] });
+      }
+      const mat =
+        type === 'light' ? new THREE.MeshBasicMaterial(options) : new THREE.MeshLambertMaterial(options);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.receiveShadow = type !== 'light';
-      mesh.castShadow = type !== 'light' && type !== 'label' && type !== 'distant';
+      mesh.castShadow = !['light', 'label', 'distant', 'fir'].includes(type);
       scene.add(mesh);
     }
     cube.dispose();
@@ -386,7 +400,7 @@ function cover(g, b) {
       });
     }
   } else {
-    g.box(x, h / 2, z, w, h, d, 0xb2ada1);
+    g.box(x, h / 2, z, w, h, d, 0xb2ada1, 'concrete');
     g.box(x, 0.16, z, w + 0.18, 0.32, d + 0.18, 0x797975);
     facades(g, b, (l, part) => {
       if (l < 2) return;
@@ -409,7 +423,15 @@ function freight(g, b) {
         for (const j of [-1, 1]) part(k * (l / 2 - 0.08), y + 1.3 + j * 1.18, 0.09, 0.09, 0.105, 0.015, ink);
       }
       if (l > 3) {
-        label(-l * 0.16, y + 1.52, 0.075, 3.8, g.rand() > 0.5 ? '◢  TIDE' : 'NORD  / /', '#26343b', '#f7e2ba');
+        label(
+          -l * 0.16,
+          y + 1.52,
+          0.075,
+          3.8,
+          g.rand() > 0.5 ? '◢  TIDE' : 'NORD  / /',
+          '#26343b',
+          '#f7e2ba',
+        );
       } else {
         part(0, y + 1.3, 0.012, 0.065, 2.38, 0.04, ink);
         for (const u of [-0.91, -0.28, 0.28, 0.91]) {
@@ -429,7 +451,7 @@ function plant(g, b, port, num) {
   const accent = port ? 0x9c3720 : 0xe47726;
   const paint = g.rand() < 0.45 ? 0x597679 : 0x839196;
   g.box(x, h / 2, z, w, h, d, paint, 'sheet');
-  g.box(x, 1.05, z, w + 0.06, 2.1, d + 0.06, 0xa09e96);
+  g.box(x, 1.05, z, w + 0.06, 2.1, d + 0.06, 0xb8b5ad, 'concrete');
   g.box(x, h, z, w + 0.45, 0.23, d + 0.45, steel);
   g.box(x, h - 0.35, z, w + 0.1, 0.45, d + 0.1, accent);
   g.box(x - 1, h + 0.51, z, 2.4, 1.1, 2.5, trim, 'sheet');
@@ -583,7 +605,7 @@ function perimeter(g, { width: w, depth: d, id }) {
   facades(g, edge, (l, part, p, label, nz) => {
     const high = pine || nz;
     const h = high ? (coast ? 2.3 : 2.7) : 1.05;
-    part(0, h / 2, 0.28, l + 0.55, h, 0.56, coast ? 0xffedce : 0x8d9292);
+    part(0, h / 2, 0.28, l + 0.55, h, 0.56, coast ? 0xffedce : 0x8d9292, 'concrete');
     part(0, h, 0.28, l + 0.62, 0.14, 0.72, coast ? 0xc36b48 : steel);
     for (let u = -l / 2; u < l / 2; u += 4) {
       part(u, h / 2, 0.26, 0.33, h + 0.38, 0.71, coast ? 0xfff9e5 : 0x626b70);
@@ -604,22 +626,18 @@ function perimeter(g, { width: w, depth: d, id }) {
       for (let j = 0; j < 54; j++) {
         const [x, , z] = p((g.rand() - 0.5) * (l + 30), 0, 2 + g.rand() * 19);
         const h = 7 + g.rand() * 12;
-        g.rod([x, -1, z], [x, h, z], 0.26, 0x43382d, 0.06, 5, 'distant');
-        for (let i = 0; i < 7; i++) {
-          const y = h * (0.17 + 0.115 * i);
-          const tint = [0x24453e, 0x163530, 0x315544][j % 3];
-          const radius = h * (0.15 - 0.014 * i);
-          g.rod([x, y, z], [x, y + h * 0.3, z], radius, tint, 0, 7, 'distant');
-          if (j % 2)
-            for (let k = 0; k < 8; k++) {
-              const a = (k * tau) / 8 + i;
-              const tip = (u) => [
-                x + Math.sin(u) * radius * 1.29,
-                y - 0.65 * g.rand(),
-                z + Math.cos(u) * radius * 1.29,
-              ];
-              g.quad([x, y + h * 0.22, z], tip(a), tip(a + 0.27), [x, y + 0.55, z], tint, 'distant');
-            }
+        const angle = g.rand() * tau;
+        for (const a of [angle, angle + Math.PI / 2]) {
+          const dx = Math.cos(a) * h * 0.24,
+            dz = Math.sin(a) * h * 0.24;
+          g.quad(
+            [x - dx, -1, z - dz],
+            [x + dx, -1, z + dz],
+            [x + dx, h, z + dz],
+            [x - dx, h, z - dz],
+            j % 3 ? 0xffffff : 0xb8d5bb,
+            'fir',
+          );
         }
       }
     } else if (nz) {
@@ -638,7 +656,8 @@ function perimeter(g, { width: w, depth: d, id }) {
       const ridge = [];
       for (let i = 0; i < 320; i++) {
         const a = (i * tau) / 320;
-        const crest = 22 + Math.sin(5 * a + radius) * 8 + Math.sin(17 * a) * 3 + Math.sin(38 * a) + g.rand() * 1.7;
+        const crest =
+          22 + Math.sin(5 * a + radius) * 8 + Math.sin(17 * a) * 3 + Math.sin(38 * a) + g.rand() * 1.7;
         ridge.push([
           w / 2 + Math.sin(a) * radius,
           (crest * (pine ? 1 : 0.24) * radius) / 68,
@@ -714,7 +733,12 @@ function crane(g, x, z, s) {
     }
     for (const y of [15, 17]) g.rod(p(-9, y, k), p(27, y, k), 0.31, red);
     for (let i = -9; i < 27; i += 2)
-      g.rod(p(i, 16 + Math.sin((Math.PI * i) / 2), k), p(i + 2, 16 - Math.sin((Math.PI * i) / 2), k), 0.14, red);
+      g.rod(
+        p(i, 16 + Math.sin((Math.PI * i) / 2), k),
+        p(i + 2, 16 - Math.sin((Math.PI * i) / 2), k),
+        0.14,
+        red,
+      );
     g.rod(p(-1, 15, k), p(-1, 24, k), 0.45, red);
     for (const a of [-9, 14, 26]) g.rod(p(-1, 24, k), p(a, 17, k), 0.073, ink);
     g.rod(p(18, 15, k), p(18, 9, k), 0.051, ink);
@@ -725,14 +749,26 @@ function crane(g, x, z, s) {
   g.box(...p(4, 14.23), 2.1, 1, 2.6, ink);
 }
 
-export function buildWorld(scene, map, renderer) {
+export async function buildWorld(scene, map, renderer) {
   let seed = 23047;
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const t = themes[map.id],
     aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  lightAndSky(scene, t, rand);
-  ground(scene, map, t, rand, aniso);
-  const g = geometry(scene, rand, aniso);
+  const loader = new THREE.TextureLoader();
+  const scans = {};
+  const assets = [t.sky, 'yard', 'yard-normal', 'wall', 'wall-normal'];
+  if (map.id === 'blackridge') assets.push('fir');
+  await Promise.all(
+    assets.map(async (name) => {
+      const tex = await loader.loadAsync(`/world/${name}.webp`);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.anisotropy = aniso;
+      scans[name] = tex;
+    }),
+  );
+  lightAndSky(scene, t, scans[t.sky]);
+  ground(scene, map, t, rand, aniso, scans);
+  const g = geometry(scene, rand, aniso, scans);
   const port = map.id === 'port-ember';
   let num = 0;
   for (const b of map.blocks) {

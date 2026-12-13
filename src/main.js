@@ -55,7 +55,6 @@ function transition() {
     yaw = pitch = 0;
   }
   hud.transition(match);
-  if (match.phase === 'over') save(profile);
 }
 function ready() {
   match.skipBuy();
@@ -90,7 +89,8 @@ function leave() {
   paused = false;
   $('game').hidden = true;
   $('lobby').hidden = false;
-  menu(profile, (page = 'play'));
+  page = 'play';
+  menu(profile, page);
 }
 
 async function deploy() {
@@ -102,7 +102,7 @@ async function deploy() {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const { GameView } = await import('./renderer.js');
     graphics ??= new GameView($('view'));
-    graphics.load(map, profile.quality);
+    await graphics.load(map, profile.quality);
     match = new Match(map, profile.difficulty);
     hud = new Hud(profile);
     transition();

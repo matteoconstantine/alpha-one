@@ -55,11 +55,11 @@ export class GameView {
     this.effect = 0;
   }
 
-  load(map, quality) {
+  async load(map, quality) {
     this.clear();
     const scene = (this.scene = new T.Scene());
     this.resize(quality);
-    buildWorld(scene, map, this.renderer);
+    await buildWorld(scene, map, this.renderer);
     scene.add(...this.actors);
     for (const fx of this.pool) {
       fx.life = 0;
