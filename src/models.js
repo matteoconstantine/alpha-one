@@ -73,7 +73,8 @@ function batch(parent, detail = false) {
         uv.setXY(i, .01 + (cloth ? .5 : 0) + u * .48, .51 + v * .48);
       }
       const edge = max(Math.abs(normal.getX(i)), Math.abs(normal.getY(i)), Math.abs(normal.getZ(i)));
-      const value = .98 + .12 * normal.getY(i) + (cloth ? 0 : 1 - edge);
+      const luminous = color === cyan || color === 0xff4932 || color === 0xbdeb61;
+      const value = luminous ? 2.1 : .98 + .12 * normal.getY(i) + (cloth ? 0 : 1 - edge);
       paint.toArray(colors, i * 3);
       for (let j = 0; j < 3; j++) colors[i * 3 + j] *= value;
     }
@@ -83,7 +84,7 @@ function batch(parent, detail = false) {
   }
   return {
     block(c, x,y,z, w,h,d, r = 0, rot, cloth) {
-      add(r ? new RoundedBoxGeometry(w,h,d,1,r) : new T.BoxGeometry(w,h,d), c,x,y,z,rot,cloth);
+      add(r ? new RoundedBoxGeometry(w,h,d,detail ? 2 : 1,r) : new T.BoxGeometry(w,h,d), c,x,y,z,rot,cloth);
     },
     oval(c, x,y,z, w,h,d, rot, cloth) {
       add(new T.SphereGeometry(1, detail ? 16 : 12, detail ? 10 : 7).scale(w/2,h/2,d/2),
@@ -147,7 +148,10 @@ function flash(parent, y, z) {
 
 function pulse(sprite, fire, time, scale) {
   sprite.visible = fire > .035;
-  if (!sprite.visible) return;
+  if (!sprite.visible) {
+    sprite.scale.setScalar(0);
+    return;
+  }
   sprite.material.opacity = min(1,fire * 1.8);
   sprite.material.rotation = time * 62;
   const size = scale * (.4 + fire * .6);
@@ -295,11 +299,11 @@ export function animateActor(group, {time = 0, speed = 0, pitch = 0, fire = 0, r
   const fall = state.fall, walk = min(1,speed / 3.8) * (1-fall);
   const step = sin(state.stride) * walk, load = sin(reload*PI);
   j.hips.position.y = .9 + .047 * Math.abs(step) - .697 * fall;
-  j.hips.rotation.set(fall*1.52,0,step*.052 + fall*.18);
+  j.hips.rotation.set(fall*1.56,0,step*.052 + fall*.18);
   for (const s of [-1,1]) {
-    j[`leg${s}`].rotation.x = .13 + s*step*.69 + .21*walk + fall*s*.25;
+    j[`leg${s}`].rotation.x = .13 + s*step*.69 + .21*walk + fall*s*.034;
     j[`leg${s}`].rotation.z = s*.055;
-    j[`knee${s}`].rotation.x = -.246 - max(0,s*cos(state.stride))*walk - fall*.3;
+    j[`knee${s}`].rotation.x = -.246 - max(0,s*cos(state.stride))*walk + fall*.044;
   }
   j.trunk.rotation.x = -.075 - .12*walk + .25*pitch + sin(time*2.7)*.01;
   j.head.rotation.x = .075 + .6*pitch - .23*load;
@@ -358,12 +362,17 @@ function buildView(index) {
   body.block(rubber,0,.049,-(aft+end)/2,.038,.011,end-aft-.054,.003);
   body.block(accent,0,.055,-(aft+end)/2,.007,.002,end-aft-.062);
   body.block(ink,0,.007,-aft,.075,.063,.019,.009);
-  body.mark(['09','17','06'][index],accent,0,.007,-aft+.0096,.039,.025);
+  body.block(slate,0,.006,-aft+.009,.056,.037,.002,.001);
+  body.block(ink,0,.006,-aft+.01,.052,.034,.002,.001);
+  body.mark(['09','17','06'][index],accent,0,.007,-aft+.0112,.048,.029);
   for (let i = 0; i < 3; ++i) {
     body.block(accent,(i-1)*.014,-.013,-aft+.01,.011,.003,.002);
   }
   for (const s of [-1,1]) {
     const x = s*.051;
+    body.block(steel,s*.033,.006,-aft+.009,.003,.028,.002);
+    body.block(slate,s*.031,.045,-aft-.043,.012,.006,.044,.002);
+    for (let k=0;k<5;k++) body.block(steel,s*.031,.048,-aft-.027-k*.008,.011,.002,.003);
     body.mark(['ARC–9','VEKTOR','ATLAS'][index],snow,x,.019,arc ? -.047 : .034,
       arc ? .063 : .098,.024,s*PI/2);
     body.block(ink,s*.04,.042,-(aft+end)/2,.008,.007,end-aft-.062,.002);
@@ -444,11 +453,11 @@ export function animateViewModel(group, {time = 0, speed = 0, fire = 0, reload =
   const x = T.MathUtils.clamp(swayX,-.08,.08);
   const y = T.MathUtils.clamp(swayY,-.08,.08);
   group.position.set(
-    (.171 + .012*bob + .002*sin(time*1.8))*weight + x*.35 - shift*.055,
-    -.177*weight - (arc ? .075 : .101)*aim + .003*cos(time*2.4) +
+    (.186 + .012*bob + .002*sin(time*1.8))*weight + x*.35 - shift*.055,
+    -(arc ? .144 : .157)*weight - (arc ? .075 : .101)*aim + .003*cos(time*2.4) +
       weight*.009*walk*cos(time*19.6) + kick*.011 - shift*.071 + y*.3,
     (arc ? -.392 : -.424) + .037*kick + shift*.023 + .025*aim);
-  group.rotation.set(.126*weight + .119*kick + .28*shift + y,
+  group.rotation.set(.089*weight + .119*kick + .28*shift + y,
     .206*weight + .38*shift - x, -.046*weight + bob*.024 - shift*.81 - kick*.019);
   joints.left.position.y = (arc ? -.129 : -.096) - travel*.258;
   joints.left.rotation.x = travel*.76;
