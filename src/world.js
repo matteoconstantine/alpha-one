@@ -638,7 +638,7 @@ function perimeter(g, { width: w, depth: d, id }) {
       const ridge = [];
       for (let i = 0; i < 320; i++) {
         const a = (i * tau) / 320;
-        const crest = 22 + Math.sin(5 * a + radius) * 8 + Math.sin(17 * a) * 3 + Math.sin(38 * a) + rand() * 1.7;
+        const crest = 22 + Math.sin(5 * a + radius) * 8 + Math.sin(17 * a) * 3 + Math.sin(38 * a) + g.rand() * 1.7;
         ridge.push([
           w / 2 + Math.sin(a) * radius,
           (crest * (pine ? 1 : 0.24) * radius) / 68,
