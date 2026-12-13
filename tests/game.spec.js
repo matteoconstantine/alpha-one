@@ -42,7 +42,7 @@ test('play through the round timers and save a completed match across a reload',
     let simulatedTime = 0;
     window.requestAnimationFrame = (callback) =>
       request((now) => {
-        if (!document.getElementById('game')?.hidden && document.getElementById('game')) {
+        if (document.getElementById('game')?.hidden === false) {
           simulatedTime = Math.max(now, simulatedTime + 1000);
           callback(simulatedTime);
         } else callback(now);
@@ -55,6 +55,7 @@ test('play through the round timers and save a completed match across a reload',
   await page.getByText('Recruit').click();
   await page.locator('.deploy').click();
   await expect(page.locator('#round.over')).toBeVisible({ timeout: 155000 });
+  await expect(page.getByRole('button', { name: 'Play again' })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: testInfo.outputPath('result.png') });
   await page.getByRole('button', { name: 'Main menu' }).click();
   await page.reload();

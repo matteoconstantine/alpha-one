@@ -123,7 +123,7 @@
 #cross:after,
 #hit:before,
 #hit:after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0 auto auto 0;
   background: transparent;
@@ -278,6 +278,41 @@ th:first-child {
 }
 .out {
   opacity: 0.6;
+}
+@media (max-height: 530px) {
+  .panel {
+    padding: 14px 18px;
+  }
+  .panel h2 {
+    font-size: 32px;
+  }
+  .panel .eyebrow {
+    margin-bottom: 8px;
+  }
+  .panel p,
+  .shop {
+    margin-block: 10px;
+  }
+  .tables,
+  .help {
+    margin-top: 10px;
+  }
+  .shop button {
+    padding: 8px 0;
+  }
+  .shop .item {
+    height: 48px;
+  }
+  .panel button.primary {
+    min-height: 40px;
+  }
+  table {
+    font-size: 16px;
+  }
+  td,
+  th {
+    padding: 4px;
+  }
 }
 @media (max-width: 680px) {
   .panel {
