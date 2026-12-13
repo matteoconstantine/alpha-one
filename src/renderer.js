@@ -27,8 +27,12 @@ const state = (a, time) => ({
 });
 
 export class GameView {
-  constructor(canvas) {
-    this.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  constructor(canvas, quality) {
+    this.renderer = new T.WebGLRenderer({
+      canvas,
+      antialias: quality > 0,
+      powerPreference: 'high-performance',
+    });
     this.renderer.autoClear = false;
     this.renderer.shadowMap.type = T.PCFShadowMap;
     this.camera = new T.PerspectiveCamera(71, 1, 0.04, 300);
@@ -80,7 +84,7 @@ export class GameView {
 
   resize(quality) {
     this.renderer.shadowMap.enabled = quality > 0;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, [0.72, 1, 1.6][quality]));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, [0.68, 1, 1.6][quality]));
     this.renderer.setSize(innerWidth, innerHeight, false);
     for (const cam of [this.camera, this.overlay]) {
       cam.aspect = innerWidth / innerHeight;

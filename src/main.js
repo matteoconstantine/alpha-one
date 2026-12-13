@@ -16,6 +16,7 @@ import { Hud } from './hud.js';
 const profile = load(),
   sound = new Sound(profile);
 const keys = new Set();
+const presses = new Set();
 let page = 'play',
   match,
   graphics,
@@ -35,6 +36,7 @@ const tick = 1 / 60;
 
 function release() {
   keys.clear();
+  presses.clear();
   firing = aiming = tap = false;
   if (locked()) document.exitPointerLock();
 }
@@ -101,7 +103,7 @@ async function deploy() {
   try {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const { GameView } = await import('./renderer.js');
-    graphics ??= new GameView($('view'));
+    graphics ??= new GameView($('view'), profile.quality);
     await graphics.load(map, profile.quality);
     match = new Match(map, profile.difficulty);
     hud = new Hud(profile);
@@ -127,7 +129,9 @@ async function deploy() {
 
 function frame(now) {
   if (!match || match.phase === 'over' || loading) return;
-  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
+  // Catch up fixed ticks even on slow software renderers. A background tab
+  // pauses on blur; discard only exceptional stalls such as OS sleep.
+  const dt = Math.max(0, Math.min(1, (now - last) / 1000));
   last = now;
   if (!paused) {
     accumulator += dt;
@@ -146,9 +150,10 @@ function frame(now) {
         walk: keys.has('ShiftLeft') || keys.has('ShiftRight'),
         fire: firing || tap || keys.has('Space'),
         aim: aiming,
-        reload: keys.has('KeyR'),
-        use: keys.has('KeyE'),
+        reload: keys.has('KeyR') || presses.has('KeyR'),
+        use: keys.has('KeyE') || presses.has('KeyE'),
       });
+      presses.clear();
       tap = false;
       for (const e of match.events) {
         if (e.type === 'shot') graphics.shot(e, match.view);
@@ -160,7 +165,7 @@ function frame(now) {
     }
     if (playing()) sound.listen(match.view, match.agents, dt);
     hud.update(match, dt, keys.has('Tab'), !locked());
-    if (match.phase === 'live' || match.phase === 'result') graphics.draw(match, dt);
+    if (match.phase === 'live' || match.phase === 'result') graphics.draw(match, Math.min(dt, 0.1));
   }
   if (match.phase !== 'over') requestAnimationFrame(frame);
 }
@@ -279,7 +284,10 @@ window.addEventListener('keydown', (e) => {
     pause();
     return;
   }
-  if (playing()) keys.add(e.code);
+  if (playing()) {
+    keys.add(e.code);
+    presses.add(e.code);
+  }
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => {

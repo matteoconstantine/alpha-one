@@ -96,7 +96,8 @@ function lightAndSky(scene, t, panorama) {
   );
   sky.position.set(23, 0, 27);
   sky.rotation.y = t.rotation;
-  sky.renderOrder = -1;
+  // Render last so opaque geometry can reject occluded sky fragments.
+  sky.renderOrder = 1;
   scene.add(sky);
 }
 
@@ -753,7 +754,7 @@ export async function buildWorld(scene, map, renderer) {
   let seed = 23047;
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const t = themes[map.id],
-    aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    aniso = renderer.shadowMap.enabled ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1;
   const loader = new THREE.TextureLoader();
   const scans = {};
   const assets = [t.sky, 'yard', 'yard-normal', 'wall', 'wall-normal'];
