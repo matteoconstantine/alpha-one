@@ -37,7 +37,7 @@ Finished matches update a local skill rank from Rookie to Colonel. Wins earn mor
 - **Port Ember** — temperate freight terminal with container lanes and open crossings.
 - **Sunfall** — subtropical coastal resort with palms, courtyard gardens and shaded promenades.
 
-Recruit, Pro and Specialist change the opponents' reaction delay, field of view, vision and hearing ranges, accuracy, recoil buildup and coordination. Squadmates use Pro tuning. Bots test view direction and unobstructed sight against map collision volumes. Sounds and reports are temporary position snapshots, not continuous tracking. Bots know the map and public objective state. They can split up, investigate, escort, seek shelter and converge on extraction. Decorative details like foliage are not solid obstacles.
+Recruit, Pro and Specialist change the opponents' reaction delay, field of view, vision and hearing ranges, accuracy, recoil buildup and coordination. Squadmates use Pro tuning except on Recruit, where two of them are also recruits. Bots test view direction and unobstructed sight against map collision volumes. Sounds and reports are temporary position snapshots, not continuous tracking. Bots know the map and public objective state. They can split up, investigate, escort, seek shelter and converge on extraction. Decorative details like foliage are not solid obstacles.
 
 ## Development and verification
 

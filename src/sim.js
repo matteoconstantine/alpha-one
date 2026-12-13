@@ -290,7 +290,8 @@ export class Match {
       kills: 0,
       deaths: 0,
       assists: 0,
-      skill: DIFFICULTIES[id < 5 ? 1 : difficultyIndex],
+      skill:
+        id < 5 ? DIFFICULTIES[difficultyIndex === 0 && id >= 3 ? 0 : 1] : DIFFICULTIES[difficultyIndex],
     }));
     this.player = this.agents[0];
     this.startRound();
@@ -598,12 +599,9 @@ export class Match {
   destination(a, dt) {
     const { hostage: h, map } = this;
     if (h.leader === a) return map.exit;
-    if (a.memory?.via) {
-      if (distance(a, a.memory.via) > 0.6) return a.memory.via;
-      delete a.memory.via;
-    }
-    if (a.memory && distance(a, a.memory) > 0.6) return a.memory;
-    if (!a.team && !h.leader && (!this.player.alive || this.timer < ROUND_SECONDS - 21)) {
+    // One squadmate commits to the objective, even when new reports arrive.
+    // Give the player first opportunity and automatically replace a lost escort.
+    if (!a.team && !h.leader && (!this.player.alive || this.timer < ROUND_SECONDS - 13)) {
       const leader = this.agents.find((b) => b !== this.player && !b.team && b.alive);
       if (a === leader) {
         if (this.canLead(a)) {
@@ -613,6 +611,11 @@ export class Match {
         return h;
       }
     }
+    if (a.memory?.via) {
+      if (distance(a, a.memory.via) > 0.6) return a.memory.via;
+      delete a.memory.via;
+    }
+    if (a.memory && distance(a, a.memory) > 0.6) return a.memory;
     // The escort alarm exposes the objective state, not the player's position.
     if (h.leader && a.team) return map.exit;
     if ((a.patrolling -= dt) <= 0) {
@@ -680,7 +683,11 @@ export class Match {
     a.aim = !!b;
     let look;
     if (!a.reload) a.shelter = null;
-    if (a.shelter) {
+    if (this.hostage.leader === a) {
+      this.navigate(a, this.map.exit, dt, 3.5, 0.4, a.skill.replan);
+      look = b || a.path[0] || this.map.exit;
+      a.pitch = 0;
+    } else if (a.shelter) {
       this.navigate(a, a.shelter, dt, 3.4, 0.15, 0.3);
       look = a.memory || a.shelter;
     } else if (b) {

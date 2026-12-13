@@ -248,6 +248,16 @@ test('Specialists split up on a report, but the report never tracks a moving pla
   assert.equal(ally.memory.x, 20);
 });
 
+test('the rescue squad can finish an escort with captors still alive', () => {
+  const m = new Match(maps[1], 0, seed(1103));
+  m.skipBuy();
+  for (let frame = 0; frame < 105 * 60 && m.phase === 'live'; frame++) m.step(dt);
+  assert.equal(m.reason, 'Hostage rescued');
+  assert.equal(m.winner, 0);
+  assert.notEqual(m.hostage.leader, m.player);
+  assert.ok(m.agents.some((a) => a.team === 1 && a.alive));
+});
+
 test('complete unassisted matches on every map and difficulty without stalling', () => {
   for (const map of maps)
     for (const difficulty of [0, 1, 2]) {
