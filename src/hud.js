@@ -194,7 +194,7 @@ export class Hud {
         .map((w) => {
           const owned = owns(p, w.id);
           return `<button data-buy="${w.id}" ${owned || p.money < w.price ? 'disabled' : ''} class="${owned ? 'owned' : ''}">
-          <img class="item" src="/art/kit-${w.id}.webp" alt="">${w.name}<small>${owned ? 'Equipped' : money(w.price)}</small></button>`;
+          <img class="item" src="/art/gear-${w.id}.webp" alt="">${w.name}<small>${owned ? 'Equipped' : money(w.price)}</small></button>`;
         })
         .join('')}</div>
       <div class="label">${MODES[match.mode]} · Allies${match.bomb ? ' / ' + match.role : ''}</div>

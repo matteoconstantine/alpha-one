@@ -70,7 +70,7 @@ try {
     });
   });
   for (const [id, data] of images) {
-    await writeFile(`public/art/kit-${id}.webp`, Buffer.from(data, 'base64'));
+    await writeFile(`public/art/gear-${id}.webp`, Buffer.from(data, 'base64'));
   }
 } finally {
   await browser.close();
