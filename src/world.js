@@ -263,10 +263,15 @@ function geometry(scene, rand, aniso, surfaces) {
       shrub: () => rosette(false),
       flower: () => rosette(true),
     };
+    // Upload each primitive once, even when several finishes use it.
+    const geometryByShape = new Map();
+    const materialByType = new Map();
     for (const { type, shape, entries } of instances.values()) {
+      if (!geometryByShape.has(shape)) geometryByShape.set(shape, primitives[shape]());
+      if (!materialByType.has(type)) materialByType.set(type, siteMaterial(type, surfaces, decals, true));
       const mesh = new THREE.InstancedMesh(
-        primitives[shape](),
-        siteMaterial(type, surfaces, decals, true),
+        geometryByShape.get(shape),
+        materialByType.get(type),
         entries.length,
       );
       entries.forEach(([matrix, tint], i) => {
@@ -888,7 +893,7 @@ export async function buildWorld(scene, map, renderer, hands, hdr) {
     crane(g, -6, 22, 1);
     crane(g, 53, 49, -1);
   }
-  dressSite(scene, map, g);
+  dressSite(map, g);
   g.finish();
   return { lights, resizeWater };
 }

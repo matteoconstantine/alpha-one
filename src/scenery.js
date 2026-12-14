@@ -880,7 +880,7 @@ function sunfall(g, map) {
 }
 
 // Keep the whole backdrop in the world's shared batches and material atlas.
-export function dressSite(scene, map, g) {
+export function dressSite(map, g) {
   for (const tower of skylines[map.id]) highRise(g, map, tower);
   if (map.id === 'blackridge') blackridge(g);
   if (map.id === 'port-ember') portEmber(g, map);
