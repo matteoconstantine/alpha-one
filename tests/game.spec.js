@@ -17,17 +17,35 @@ const test = base.extend({
 // renderer or the match on window. Compiling a shader alone isn't enough.
 function observePasses() {
   const proto = WebGL2RenderingContext.prototype;
-  const bind = proto.useProgram,
-    seen = new WeakSet();
+  const bind = proto.useProgram;
+  const programs = new WeakMap();
+  const keys = ['wetMask', 'sunDepth', 'sceneDepth', 'bloomStrength', 'focus'];
   window.activePasses = new Set();
   proto.useProgram = function (program) {
     bind.call(this, program);
-    if (!program || seen.has(program)) return;
-    seen.add(program);
-    for (const key of ['wetMask', 'sunDepth', 'sceneDepth', 'bloomStrength', 'focus']) {
-      if (this.getUniformLocation(program, key)) window.activePasses.add(key);
+    if (!program) return;
+    if (!programs.has(program)) {
+      programs.set(
+        program,
+        keys.filter((key) => this.getUniformLocation(program, key)),
+      );
     }
+    for (const key of programs.get(program)) window.activePasses.add(key);
   };
+}
+
+async function checkFrame(page, quality) {
+  const { passes, error, width } = await page.locator('#view').evaluate((canvas) => ({
+    passes: Array.from(window.activePasses).sort(),
+    error: canvas.getContext('webgl2').getError(),
+    width: canvas.width,
+  }));
+  const direct = quality === 'Performance';
+  expect(error).toBe(0);
+  expect(width).toBe(direct ? 648 : 864);
+  expect(passes).toEqual(
+    direct ? ['wetMask'] : ['bloomStrength', 'focus', 'sceneDepth', 'sunDepth', 'wetMask'],
+  );
 }
 
 // Bound the game time between input observations on software GL. Otherwise
@@ -77,7 +95,8 @@ test('change settings, view the field guide, and persist the selected operation'
 test('play through the round timers and save a completed match across a reload', async ({
   page,
 }, testInfo) => {
-  test.setTimeout(180000);
+  // A seven-round match can render hundreds of frames on a CPU-only runner.
+  test.setTimeout(360000);
   await page.setViewportSize({ width: 640, height: 400 });
   // Supply one second per animation frame after deployment. All bot decisions,
   // control handling, scoring and phase changes still run at the full 60 Hz.
@@ -98,7 +117,7 @@ test('play through the round timers and save a completed match across a reload',
   await page.getByText('Done').click();
   await page.getByText('Recruit').click();
   await page.locator('.deploy').click();
-  await expect(page.locator('#round.over')).toBeVisible({ timeout: 155000 });
+  await expect(page.locator('#round.over')).toBeVisible({ timeout: 330000 });
   await expect(page.getByRole('button', { name: 'Play again' })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: testInfo.outputPath('result.png') });
   await page.getByRole('button', { name: 'Main menu' }).click();
@@ -117,7 +136,8 @@ for (const [index, name] of ['Blackridge', 'Port Ember', 'Sunfall'].entries()) {
     await page.goto('/');
     await page.getByText(name).click();
     await page.locator('#levels button').nth(index).click();
-    if (index === 1) {
+    const initial = index === 1 ? 'Ultra' : 'High';
+    if (initial === 'Ultra') {
       await page.getByRole('button', { name: 'Settings' }).click();
       await page.getByLabel('Graphics').selectOption({ label: 'Ultra' });
       await page.getByText('Done').click();
@@ -127,8 +147,7 @@ for (const [index, name] of ['Blackridge', 'Port Ember', 'Sunfall'].entries()) {
     await page
       .locator('.shop img')
       .evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
-    const passes = await page.evaluate(() => Array.from(window.activePasses).sort());
-    expect(passes).toEqual(['bloomStrength', 'focus', 'sceneDepth', 'sunDepth', 'wetMask']);
+    await checkFrame(page, initial);
     await page.screenshot({ path: testInfo.outputPath(`${name}-buy.png`) });
     await page.locator('[data-buy=vektor]').click();
     await page.locator('[data-buy=armor]').click();
@@ -149,12 +168,15 @@ for (const [index, name] of ['Blackridge', 'Port Ember', 'Sunfall'].entries()) {
     await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
     await page.keyboard.press('p');
     await expect(page.getByText('Paused')).toBeVisible();
-    if (index === 0) {
-      await page.getByRole('button', { name: 'Settings', exact: true }).click();
-      await page.getByLabel('Graphics').selectOption({ label: 'Performance' });
-      await expect(page.locator('#view')).toHaveAttribute('width', '648');
-      await page.getByText('Done').click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    for (const label of ['Performance', initial === 'Ultra' ? 'High' : 'Ultra']) {
+      // Each change draws the paused scene once. Require both teardown and
+      // restoration of the HDR passes, including already cached programs.
+      await page.evaluate(() => window.activePasses.clear());
+      await page.getByLabel('Graphics').selectOption({ label });
+      await checkFrame(page, label);
     }
+    await page.getByText('Done').click();
     await page.getByText('Resume').click();
     await expect(page.locator('#modal')).not.toBeVisible();
     await expect(page.locator('#hud')).toBeVisible();
