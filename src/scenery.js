@@ -300,14 +300,29 @@ function alpinePass(g) {
       const h = low + ((high - low) * (x - a)) / (b - a) + g.rand() * 1.9;
       const z = -50 + Math.sin(x * 0.21) * 3 + g.rand() * 2;
       const snow = 0.1 + Math.max(0, h - 36) * (0.14 + g.rand() * 0.48);
-      const section = [
-        [x, -1, -32],
-        [x, h - snow, z + snow * 0.55],
-        [x, h, z],
-      ];
+      // From the yard the valley walls are almost edge-on. Sloping strata
+      // give the exposed rock its own silhouette beneath the broken snow line.
+      const section = [[x, -1, -32]];
+      for (let j = 1; j < 7; j++) {
+        const f = j / 7;
+        const fold = Math.sin(x * 0.47 + j) + 0.6 * Math.sin(x * 2.2 - j * 0.4);
+        section.push([
+          x + 2.2 * Math.sin(f * Math.PI) * Math.cos(0.21 * x + j * 0.8),
+          f * (h - snow) + fold * 0.9,
+          z + (1 - f) * 18 + fold * 1.8 + snow * f * 0.55,
+        ]);
+      }
+      section.push([x, h - snow, z + snow * 0.55], [x, h, z]);
       if (previous) {
-        g.quad(previous[0], section[0], section[1], previous[1], 0x496174, 'distant');
-        g.quad(previous[1], section[1], section[2], previous[2], 0xc4d8de, 'distant');
+        for (let j = 1; j < section.length; j++) {
+          const tint = j === 8 ? 0xfafaff : j < 5 ? 0x526c6c : 0x8899a5;
+          g.quad(previous[j - 1], section[j - 1], section[j], previous[j], tint, 'stone', [
+            x / 7,
+            (j - 1) / 2,
+            (x + 1) / 7,
+            j / 2,
+          ]);
+        }
       }
       previous = section;
     }
@@ -876,7 +891,8 @@ function sunfall(g, map) {
   for (const z of [4, 19, 24, 45]) parasol(g, 50, z, z > 19 ? 0xf5ad37 : 0x199782);
   for (const z of [4, 20, 32, 40]) promenadeLamp(g, -0.34, z);
   for (const z of [6, 18, 34, 46]) promenadeLamp(g, 44.34, z);
-  for (const u of [-4.1, 4.1]) flowerBox(g, frame(g, 12, 38.5), u, 4.16, 0.18);
+  const market = frame(g, map.shop.x, map.shop.z + map.shop.d / 2);
+  for (const u of [-4.1, -1.25]) flowerBox(g, market, u, map.shop.h - 0.23, 0.18);
   flowerBox(g, frame(g, 39, 31), 1.95, 4.71, 1.07);
   flowerBox(g, frame(g, 21, 20.5), -2.17, 4.71, 1.07);
   flowerBox(g, frame(g, 35, 39, Math.PI), 2.12, 4.71, 1.07);

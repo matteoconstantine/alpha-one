@@ -500,7 +500,7 @@ function freight(g, b) {
   }
 }
 
-function plant(g, b, port, num) {
+function plant(g, b, port) {
   const { x, z, w, d, h } = b;
   const accent = port ? 0x9c3720 : 0xe47726;
   const paint = g.rand() < 0.45 ? 0x597679 : 0x839196;
@@ -528,17 +528,7 @@ function plant(g, b, port, num) {
     part(center, 3.33, 0.18, 1.1, 0.09, 0.25, 0xffedbe, 'light');
     const panel = Math.min(2.6, l * 0.38);
     part(l * 0.29, 2.63, 0.055, panel + 0.09, panel / 4 + 0.1, 0.1, ink);
-    label(
-      l * 0.29,
-      2.63,
-      0.11,
-      panel,
-      port
-        ? ['COLD STORE', 'CUSTOMS'][num - 1]
-        : ['STORES', 'PUMP HOUSE', 'FILTERS', 'MILL', 'TURBINES', 'ADMIN'][num - 1],
-      port ? '#792f1e' : '#21463d',
-      '#f3ebce',
-    );
+    label(l * 0.29, 2.63, 0.11, panel, b.name, port ? '#792f1e' : '#21463d', '#f3ebce');
     // Fluted utility cabinet, shielded service conduits and status lights.
     const service = l * 0.3;
     part(service, 1.14, 0.08, 0.84, 1.16, 0.16, 0x97a1a1);
@@ -612,7 +602,7 @@ function palm(g, x, y, z, h) {
 function villa(g, b, num) {
   const { x, z, w, d, h } = b;
   const shutter = [0x36675e, 0x54726f, 0x53677a, 0x37637a, 0x9c4e39][num % 5];
-  const storefronts = ['FARO', 'SOL MAR', 'CAFÉ', 'VISTA', 'MAREA', 'PLAZA', 'AZUL', 'MERCADO'];
+  const storefronts = ['FARO', 'SOL MAR', 'CAFÉ', 'VISTA', 'MAREA', 'PLAZA', 'AZUL', 'PANADERÍA'];
   g.box(x, h / 2, z, w, h, d, [0xfff4d8, 0xf4dfbe, 0xffce83][num % 3], 'stucco');
   g.box(x, 0.32, z, w + 0.085, 0.64, d + 0.085, shutter, 'stucco');
   g.box(x, h, z, w + 0.42, 0.2, d + 0.42, 0xfff4df, 'stucco');
@@ -667,6 +657,12 @@ function villa(g, b, num) {
     function windowAt(u, y) {
       part(u, y, 0.04, 1.38, 1.7, 0.1, 0xfffaeb, 'stucco');
       part(u, y, 0.11, 1.15, 1.48, 0.055, 0x284654, 'glass');
+      // Partly drawn linen blinds break up the rows of dark, identical panes.
+      const drop = 0.22 + 0.39 * Math.sin(num * 3.7 + u * 5.8 + y + nz);
+      if (drop > 0.06) {
+        part(u, y + 0.73 - drop / 2, 0.14, 1.1, drop, 0.006, 0xd3bc95, 'stucco');
+        part(u, y + 0.73 - drop, 0.14, 1.1, 0.03, 0.012, 0x886950, 'wood');
+      }
       part(u, y, 0.145, 0.063, 1.5, 0.03, 0xf4e8d9, 'wood');
       part(u, y + 0.28, 0.145, 1.17, 0.048, 0.031, 0xf4e8d9, 'wood');
       part(u, y - 0.87, 0.1, 1.67, 0.14, 0.32, 0xf9e6cb, 'stucco');
@@ -684,6 +680,14 @@ function villa(g, b, num) {
         part(0, 4.04, 0.45, l * 0.7, 0.18, 0.98, 0xfff5db, 'stucco');
         part(0, 4.92, 0.92, l * 0.7, 0.062, 0.062, ink);
         for (let u = -l * 0.35; u <= l * 0.35; u += 0.21) part(u, 4.5, 0.92, 0.032, 0.83, 0.032, ink);
+        if (num % 3 !== 1) {
+          // Beach towels hang over the shaded side of a few balcony rails.
+          const u = (num === 3 ? -nz : nz) * 0.15 * l;
+          const tint = num % 2 ? 0xbd5747 : 0x307e8d;
+          part(u, 4.95, 0.92, 0.85, 0.05, 0.15, tint, 'stucco');
+          part(u, 4.55, 0.985, 0.85, 0.82, 0.024, tint, 'stucco');
+          for (const y of [4.23, 4.31, 4.85]) part(u, y, 1, 0.85, 0.044, 0.012, 0xfbdeab, 'stucco');
+        }
       }
     }
   });
@@ -958,14 +962,14 @@ export async function buildWorld(scene, map, renderer, hands, hdr, mode = 'rescu
   const resizeWater = ground(scene, map, t, rand, aniso, surfaces, mode);
   const g = geometry(scene, rand, aniso, surfaces);
   const port = map.id === 'port-ember';
-  let num = 0;
+  let villaNumber = 0;
   for (const b of map.blocks) {
     switch (b.kind) {
       case 'plant':
-        plant(g, b, port, ++num);
+        plant(g, b, port);
         break;
       case 'villa':
-        villa(g, b, ++num);
+        villa(g, b, ++villaNumber);
         break;
       case 'freight':
         freight(g, b);

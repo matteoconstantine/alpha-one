@@ -2,7 +2,7 @@
 const block = (kind, x, z, w, d, h) => ({ x, z, w, d, h, kind });
 const points = (...pairs) => pairs.map(([x, z]) => ({ x, z }));
 const crate = (x, z, h = 1.42) => block('crate', x, z, 1.8, 1.8, h);
-const plant = (x, z, w, d, h) => block('plant', x, z, w, d, h);
+const plant = (x, z, w, d, h, name) => ({ ...block('plant', x, z, w, d, h), name });
 const freight = (x, z, w, d, stacks = 1) => block('freight', x, z, w, d, 2.6 * stacks);
 const villa = (x, z, w, d, h) => block('villa', x, z, w, d, h);
 const garden = (x, z, w, d, h = 1) => block('garden', x, z, w, d, h);
@@ -65,7 +65,7 @@ export const maps = [
     width: 46,
     depth: 56,
     spawn: points([22, 50], [19, 46], [25, 46.5], [16, 49], [28, 49]),
-    enemySpawn: points([14, 6], [19, 4], [24, 9], [30, 6], [36, 10]),
+    enemySpawn: points([13, 6], [19, 4], [24, 9], [30, 6], [36, 10]),
     hostage: { x: 23, z: 5 },
     exit: { x: 22, z: 52 },
     sites: [
@@ -76,10 +76,10 @@ export const maps = [
     ceilings: [workshop.ceiling],
     blocks: [
       // Lower yard and the pump hall
-      plant(6, 46, 12, 11, 7),
+      plant(6, 46, 12, 11, 7, 'STORES'),
       crate(16, 44),
       block('baffle', 27, 45, 5, 1, 1.1),
-      plant(36, 40, 10, 14, 8),
+      plant(36, 40, 10, 14, 8, 'PUMP HOUSE'),
       crate(43, 51, 2.84),
       block('baffle', 6, 36, 6, 1, 1.25),
       crate(28, 35),
@@ -88,15 +88,15 @@ export const maps = [
       block('tank', 24, 28, 6, 6, 4.25),
       crate(3, 25),
       block('baffle', 38, 28, 6, 1, 1.25),
-      plant(42, 20, 8, 8, 5),
+      plant(42, 20, 8, 8, 5, 'FILTERS'),
       block('baffle', 16, 20, 6, 1, 1.1),
       // Intake buildings and upper yard
-      plant(6, 12, 12, 9, 7),
+      plant(6, 12, 12, 9, 7, 'MILL'),
       crate(15, 12, 2.84),
-      plant(29, 16, 10, 8, 7),
+      plant(29, 16, 10, 8, 7, 'TURBINES'),
       crate(21, 15),
       block('baffle', 19, 8, 4, 1, 1.17),
-      plant(41, 5, 10, 8, 5.5),
+      plant(41, 5, 10, 8, 5.5, 'ADMIN'),
       crate(30, 3),
     ],
   },
@@ -119,7 +119,7 @@ export const maps = [
     ceilings: [dispatch.ceiling],
     blocks: [
       // Quay-side loading apron
-      plant(5, 47, 10, 14, 6),
+      plant(5, 47, 10, 14, 6, 'COLD STORE'),
       freight(16, 43, 2.5, 11.5, 2),
       crate(20, 44),
       freight(34, 47, 11.5, 2.5),
@@ -139,7 +139,7 @@ export const maps = [
       freight(35, 19, 2.5, 9),
       crate(40, 21),
       // Customs shed
-      plant(43, 15, 10, 10, 7),
+      plant(43, 15, 10, 10, 7, 'CUSTOMS'),
       freight(26, 14, 9, 2.5),
       freight(14, 10, 2.5, 11.5),
       block('baffle', 5, 11, 4, 1, 1.2),
@@ -155,7 +155,7 @@ export const maps = [
     width: 44,
     depth: 54,
     spawn: points([22, 48], [19, 44], [25, 44], [16, 51], [28, 51]),
-    enemySpawn: points([6, 5], [12, 7], [15, 4], [29, 6], [36, 4]),
+    enemySpawn: points([9.5, 4], [12, 7], [15, 4], [29, 6], [36, 4]),
     hostage: { x: 24, z: 5 },
     exit: { x: 22, z: 50 },
     sites: [

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match, WEAPONS, ARMOR_PRICE, DIFFICULTIES, dispersion, SPRINT_SPEED } from '../src/sim.js';
-import { eyeHeight, route, walkable } from '../src/spatial.js';
+import { eyeHeight, passable, route, walkable } from '../src/spatial.js';
 import { maps } from '../src/maps.js';
 
 const dt = 1 / 60;
@@ -325,6 +325,13 @@ test('the rescue squad can finish an escort with hostiles still alive', () => {
 test('both spawns, the two entrances, and all objective areas are connected on each map', () => {
   for (const map of maps) {
     const m = new Match(map);
+    for (const [spawn, direction] of [
+      [map.spawn[0], -1],
+      [map.enemySpawn[0], 1],
+    ]) {
+      const opening = { x: spawn.x, z: spawn.z + direction * SPRINT_SPEED };
+      assert.ok(passable(map, spawn, opening), `${map.name}: player starts facing a wall`);
+    }
     const room = map.ceilings[0];
     const front = room.z + room.d / 2;
     const entry = { x: room.x, z: front + 1 };
