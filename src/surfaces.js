@@ -11,7 +11,9 @@ export async function loadSurfaces(map, sky, aniso) {
     if (color) tex.colorSpace = T.SRGBColorSpace;
     tex.name = path;
     tex.wrapS = tex.wrapT = T.RepeatWrapping;
-    tex.anisotropy = aniso;
+    // Keep the costly anisotropic taps for visible lettering and albedo.
+    // Normal and packed data already have filtered mip chains.
+    tex.anisotropy = color ? aniso : 1;
     return tex;
   }
   async function surface(name, scan = false) {
@@ -36,20 +38,19 @@ export async function loadSurfaces(map, sky, aniso) {
     load(`world/${sky}`, true),
     map.id === 'blackridge' ? load('world/fir', true) : null,
     surface('wall', true),
-    surface('panel'),
-    surface('sheet'),
     surface('steel'),
     surface('wood'),
-    surface('leaf'),
-    surface('stucco'),
-    paving ? surface('yard', true) : surface('asphalt'),
+    ...(paving
+      ? [surface('yard', true), surface('leaf'), surface('stucco')]
+      : [surface('asphalt'), surface('panel'), surface('sheet')]),
   ]);
   panorama.wrapT = T.ClampToEdgeWrapping;
   return { ...library, panorama, fir };
 }
 
 export function siteMaterial(type, maps, atlas, instanced) {
-  const options = { vertexColors: !instanced, side: T.DoubleSide };
+  const closed = instanced && type !== 'leaf' && type !== 'pine';
+  const options = { vertexColors: !instanced, side: closed ? T.FrontSide : T.DoubleSide };
   const lit = (strength) =>
     new T.MeshBasicMaterial({
       ...options,
@@ -66,7 +67,7 @@ export function siteMaterial(type, maps, atlas, instanced) {
       return display;
     }
     case 'label':
-      return new T.MeshStandardMaterial({ ...options, map: atlas, roughness: 0.56 });
+      return new T.MeshStandardMaterial({ ...options, map: atlas, alphaTest: 0.34, roughness: 0.56 });
     case 'glass':
       return new T.MeshStandardMaterial({
         ...options,
@@ -206,6 +207,7 @@ export function wetGround(scene, map, surface, paint, mask, wetness) {
     refresh = [0, 2, 1][quality];
     frame = 0;
     uniforms.useMirror.value = refresh > 0;
+    uniforms.reflection.value = refresh ? floor.getRenderTarget().texture : surface.map;
     floor
       .getRenderTarget()
       .setSize(Math.max(1, Math.round(width * fraction)), Math.max(1, Math.round(height * fraction)));

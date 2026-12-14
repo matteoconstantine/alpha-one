@@ -139,7 +139,7 @@ function ground(scene, map, t, rand, aniso, surfaces) {
   ]) {
     noise(pools, size, strength, rand);
   }
-  const mask = texture(pools, aniso);
+  const mask = texture(pools, 1);
   mask.colorSpace = THREE.NoColorSpace;
   return wetGround(scene, map, paving ? surfaces.yard : surfaces.asphalt, texture(ctx, aniso), mask, t.wet);
 }
@@ -217,12 +217,15 @@ function geometry(scene, rand, aniso, surfaces) {
     if (!signs.has(key)) {
       const x = (signs.size % 4) * 512,
         y = Math.floor(signs.size / 4) * 128;
-      atlas.fillStyle = bg;
-      atlas.fillRect(x, y, 512, 128);
-      atlas.strokeStyle = atlas.fillStyle = fg;
-      atlas.lineWidth = 4;
-      atlas.strokeRect(x + 11, y + 11, 490, 106);
-      atlas.font = '900 92px sans-serif';
+      if (bg) {
+        atlas.fillStyle = bg;
+        atlas.fillRect(x, y, 512, 128);
+        atlas.strokeStyle = fg;
+        atlas.lineWidth = 4;
+        atlas.strokeRect(x + 11, y + 11, 490, 106);
+      }
+      atlas.fillStyle = fg;
+      atlas.font = bg ? '900 92px sans-serif' : 'italic 900 116px sans-serif';
       atlas.textAlign = 'center';
       atlas.fillText(text, x + 256, y + 97, 457);
       signs.set(key, [(x + 4) / 2048, 1 - (y + 124) / 4096, (x + 508) / 2048, 1 - (y + 4) / 4096]);
@@ -238,7 +241,12 @@ function geometry(scene, rand, aniso, surfaces) {
   }
   function addBatch(type, mesh) {
     mesh.name = `Site / ${type}`;
-    mesh.receiveShadow = !['light', 'neon', 'display', 'distant'].includes(type);
+    // Let nearer facades fill depth first. The far district, cutout forest
+    // and sky can then skip shading most of their hidden pixels.
+    if (type === 'distant') mesh.renderOrder = 5;
+    if (type === 'pine') mesh.renderOrder = 6;
+    if (type === 'sheet' || type === 'stucco') mesh.renderOrder = -1;
+    mesh.receiveShadow = !['light', 'neon', 'display', 'distant', 'pine'].includes(type);
     mesh.castShadow = mesh.receiveShadow && !['label', 'pine', 'glass'].includes(type);
     mesh.matrixAutoUpdate = false;
     scene.add(mesh);
@@ -249,7 +257,7 @@ function geometry(scene, rand, aniso, surfaces) {
       box: () => new THREE.BoxGeometry(),
       cone: () => new THREE.ConeGeometry(0.5, 1, 7),
       cylinder: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 10),
-      sphere: () => new THREE.SphereGeometry(0.5, 8, 5),
+      sphere: () => new THREE.SphereGeometry(0.5, 7, 4),
       plane: () => new THREE.PlaneGeometry(),
       frond: palmFrond,
     };
@@ -374,8 +382,12 @@ function cover(g, b) {
 function freight(g, b) {
   const { x, z, w, d, h } = b;
   const tones = [0xa44228, 0xb04824, 0x275961, 0xc6843b, 0x345980, 0xbab8a6];
+  const fleet = ['◢  TIDE', 'MERIDIAN', 'NORD  / /', '◈  DELTA', 'ARCTIC', 'W   /   E'];
   for (let y = 0; y < h - 0.1; y += 2.6) {
-    const paint = tones[Math.floor(g.rand() * tones.length)];
+    const company = Math.floor(g.rand() * tones.length);
+    const paint = tones[company];
+    const stencil = company === 5 ? '#203847' : '#e3dcca';
+    const serial = `XU ${Math.round(50130 + x * 71 + z * 13 + y * 9)}`;
     g.box(x, y + 1.3, z, w, 2.57, d, paint, 'sheet');
     facades(g, b, (l, part, p, label) => {
       for (const k of [-1, 1]) {
@@ -384,15 +396,29 @@ function freight(g, b) {
         for (const j of [-1, 1]) part(k * (l / 2 - 0.08), y + 1.3 + j * 1.18, 0.09, 0.09, 0.105, 0.015, ink);
       }
       if (l > 3) {
-        label(
-          -l * 0.16,
-          y + 1.52,
-          0.075,
-          3.8,
-          g.rand() > 0.5 ? '◢  TIDE' : 'NORD  / /',
-          '#26343b',
-          '#f7e2ba',
-        );
+        label(-l * 0.16, y + 1.52, 0.012, 3.8, fleet[company], null, stencil);
+        label(l / 2 - 1, y + 2, 0.014, 1.35, serial, null, stencil);
+        label(l / 2 - 1.3, y + 1.74, 0.014, 0.75, 'NORTH', null, stencil);
+        // Hazard diamonds, vent slots and edge reflectors give each end a
+        // recognisable profile, even looking obliquely down a container row.
+        const u = l / 2 - 0.8;
+        const diamond = (r, v, tint) =>
+          g.quad(
+            p(u - r, y + 0.82, v),
+            p(u, y + 0.82 - r, v),
+            p(u + r, y + 0.82, v),
+            p(u, y + 0.82 + r, v),
+            tint,
+            'steel',
+          );
+        diamond(0.29, 0.012, 0xe9f0ec);
+        diamond(0.235, 0.018, company % 2 ? 0xf86821 : 0x194b76);
+        for (const side of [-1, 1]) {
+          const vent = side * (l / 2 - 0.36);
+          part(vent, y + 2.26, 0.026, 0.29, 0.16, 0.05, paint);
+          for (const j of [-1, 0, 1]) part(vent, y + 2.26 + j * 0.045, 0.054, 0.21, 0.022, 0.011, ink);
+          part(side * (l / 2 - 0.53), y + 0.098, 0.077, 0.42, 0.041, 0.021, 0xffcb76);
+        }
       } else {
         part(0, y + 1.3, 0.012, 0.065, 2.38, 0.04, ink);
         for (const u of [-0.91, -0.28, 0.28, 0.91]) {
@@ -401,7 +427,9 @@ function freight(g, b) {
           part(u + 0.1, y + 0.81, 0.125, 0.28, 0.04, 0.04, trim);
         }
         part(0.59, y + 1.88, 0.024, 0.4, 0.31, 0.04, yellow);
-        for (let k = 0; k < 4; k++) part(-0.59, y + 1.95 - k * 0.12, 0.027, 0.42, 0.056, 0.04, 0xf4efdb);
+        label(-0.59, y + 1.98, 0.028, 0.57, serial, null, stencil);
+        for (let k = 0; k < 3; k++)
+          part(-0.59, y + 1.81 - k * 0.06, 0.027, 0.41 - k * 0.061, 0.024, 0.04, 0xf4efdb);
       }
     });
   }
@@ -517,7 +545,8 @@ function palm(g, x, y, z, h) {
 
 function villa(g, b, num) {
   const { x, z, w, d, h } = b;
-  const shutter = num % 2 ? 0x247b83 : 0x356890;
+  const shutter = [0x278477, 0x2496a2, 0x356890, 0x248baf, 0xa7452e][num % 5];
+  const storefronts = ['FARO', 'SOL MAR', 'CAFÉ', 'VISTA', 'MAREA', 'PLAZA', 'AZUL', 'MERCADO'];
   g.box(x, h / 2, z, w, h, d, [0xfff4d8, 0xf4dfbe, 0xffce83][num % 3], 'stucco');
   g.box(x, 0.32, z, w + 0.085, 0.64, d + 0.085, shutter, 'stucco');
   g.box(x, h, z, w + 0.42, 0.2, d + 0.42, 0xfff4df, 'stucco');
@@ -546,7 +575,7 @@ function villa(g, b, num) {
       for (const yy of [1.65, 2.13]) part(u, yy, 0.165, 0.59, 0.042, 0.04, trim);
     }
     if (nz) {
-      label(0, 3.57, 0.12, 2.35, num % 2 ? 'SOL MAR' : 'CAFÉ', '#0b3039', '#ffefcd', true);
+      label(0, 3.57, 0.12, 2.35, storefronts[num % storefronts.length], '#0b3039', '#ffefcd', true);
       for (let i = -5; i <= 5; i++) {
         const tint = i % 2 ? 0xf9edd8 : shutter;
         g.quad(
@@ -564,12 +593,18 @@ function villa(g, b, num) {
       const u = k * 1.23;
       part(u, 2.16, 0.12, 0.22, 0.42, 0.2, steel);
       part(u, 2.16, 0.19, 0.18, 0.31, 0.13, 0xffdb91, 'light');
+      const edge = k * (l / 2 - 0.13);
+      g.rod(p(edge, 0, 0.055), p(edge, h, 0.055), 0.047, 0x777363);
+      for (let j = 0.38; j < h; j += 1.49) part(edge, j, 0.06, 0.14, 0.073, 0.13, ink);
     }
+    if (l > 6) label(-1.31, 1.53, 0.035, 0.61, `N° ${num + 10}`, '#194961', '#f2ecd4');
     function windowAt(u, y) {
       part(u, y, 0.04, 1.38, 1.7, 0.1, 0xfffaeb, 'stucco');
       part(u, y, 0.11, 1.15, 1.48, 0.055, 0x284654, 'glass');
       part(u, y, 0.145, 0.063, 1.5, 0.03, 0xf4e8d9, 'wood');
-      part(u, y - 0.87, 0.1, 1.67, 0.14, 0.32, 0xf9e6cb);
+      part(u, y + 0.28, 0.145, 1.17, 0.048, 0.031, 0xf4e8d9, 'wood');
+      part(u, y - 0.87, 0.1, 1.67, 0.14, 0.32, 0xf9e6cb, 'stucco');
+      part(u, y + 0.89, 0.09, 1.67, 0.12, 0.27, 0xe6d6bd, 'stucco');
       for (const k of [-1, 1]) {
         part(u + k * 0.9, y, 0.071, 0.49, 1.55, 0.12, shutter, 'wood');
         for (let i = -3; i <= 3; i++) part(u + k * 0.9, y + i * 0.19, 0.14, 0.38, 0.025, 0.022, 0x183e49);
@@ -580,7 +615,7 @@ function villa(g, b, num) {
       const count = Math.floor(l / 2.8);
       for (let j = 0; j < count; j++) windowAt(l * ((j + 0.5) / count - 0.5), 5.04);
       if (nz) {
-        part(0, 4.04, 0.45, l * 0.7, 0.18, 0.98, 0xfff5db);
+        part(0, 4.04, 0.45, l * 0.7, 0.18, 0.98, 0xfff5db, 'stucco');
         part(0, 4.92, 0.92, l * 0.7, 0.062, 0.062, ink);
         for (let u = -l * 0.35; u <= l * 0.35; u += 0.21) part(u, 4.5, 0.92, 0.032, 0.83, 0.032, ink);
       }
