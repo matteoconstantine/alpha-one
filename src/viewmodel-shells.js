@@ -106,7 +106,7 @@ function arc(b, drive, core, kit) {
   for (let i = -1; i <= 1; i++) drive.block(kit.lamp,i*10,-10,74,8,1.6,1);
   for (const s of [-1,1]) {
     drive.block(iron,s*24,35,16,4,3,48);
-    for (let i = 0; i < 4; i++) drive.block(steel,s*14,7-i*3,74.4,4,1,.6);
+    for (let i = 0; i < 4; i++) drive.block(silver,s*14,7-i*3,74.4,4,1,.6);
   }
   rivets(drive,70,17,-21);
   spine(drive,35,-34,7,32,orange);
