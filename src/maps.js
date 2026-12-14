@@ -121,3 +121,67 @@ export const maps = [
     ],
   },
 ];
+
+// Visual backdrops only. Keep the district beyond each playable site separate
+// from its blocks: these footprints have no collision or navigation role.
+const tower = (x, z, w, d, h, style) => ({ x, z, w, d, h, style });
+export const skylines = {
+  blackridge: [
+    // Research campus on the escarpment behind the spillway
+    tower(-17, -5, 11, 8, 24, 'mill'),
+    tower(-7, -16, 7, 7, 32, 'relay'),
+    tower(12, -18, 10, 9, 30, 'mill'),
+    tower(22, -23, 8, 8, 21, 'mill'),
+    tower(29, -16, 7, 7, 35, 'relay'),
+    tower(42, -19, 10, 8, 26, 'mill'),
+    tower(61, -3, 9, 10, 29, 'relay'),
+    tower(66, 8, 8, 10, 19, 'mill'),
+    tower(62, 40, 10, 13, 26, 'mill'),
+    tower(45, 65, 11, 9, 19, 'mill'),
+    tower(35, 72, 7, 9, 28, 'relay'),
+    tower(6, 68, 13, 8, 24, 'mill'),
+    tower(-17, 49, 9, 7, 33, 'relay'),
+    tower(-22, 21, 8, 12, 20, 'mill'),
+  ],
+  'port-ember': [
+    // Financial district across the bridge; shorter buildings at the water
+    tower(-29, -29, 12, 10, 24, 'wharf'),
+    tower(-17, -36, 8, 11, 36, 'glass'),
+    tower(-8, -30, 8, 8, 17, 'mill'),
+    tower(2, -29, 10, 8, 26, 'wharf'),
+    tower(12, -39, 11, 10, 34, 'glass'),
+    tower(14, -28, 7, 7, 20, 'wharf'),
+    tower(23, -31, 8, 9, 43, 'glass'),
+    tower(35, -28, 11, 8, 24, 'wharf'),
+    tower(42, -38, 8, 9, 35, 'relay'),
+    tower(51, -32, 7, 7, 19, 'mill'),
+    tower(60, -31, 9, 9, 39, 'glass'),
+    tower(71, -39, 10, 9, 30, 'wharf'),
+    tower(85, 1, 9, 12, 28, 'wharf'),
+    tower(82, 15, 9, 10, 22, 'mill'),
+    tower(78, 62, 9, 9, 27, 'relay'),
+    tower(51, 83, 10, 9, 32, 'glass'),
+    tower(40, 78, 9, 9, 21, 'wharf'),
+    tower(28, 80, 10, 8, 25, 'mill'),
+    tower(-9, 77, 12, 10, 23, 'wharf'),
+    tower(-32, 54, 9, 11, 36, 'glass'),
+    tower(-36, 42, 8, 8, 26, 'wharf'),
+    tower(-33, 2, 8, 12, 18, 'mill'),
+  ],
+  sunfall: [
+    // Leave a break in the hotels for the observation wheel and the marina
+    tower(-28, -11, 11, 8, 21, 'terrace'),
+    tower(14, -23, 10, 8, 23, 'terrace'),
+    tower(28, -25, 11, 10, 36, 'deco'),
+    tower(40, -21, 9, 8, 28, 'terrace'),
+    tower(52, -25, 11, 9, 16, 'terrace'),
+    tower(63, -18, 9, 8, 26, 'deco'),
+    tower(75, 2, 9, 14, 19, 'terrace'),
+    tower(72, 46, 9, 11, 24, 'deco'),
+    tower(62, 59, 11, 9, 17, 'terrace'),
+    tower(41, 76, 13, 9, 28, 'terrace'),
+    tower(26, 80, 10, 10, 18, 'terrace'),
+    tower(4, 78, 11, 8, 23, 'deco'),
+    tower(-25, 51, 9, 12, 18, 'terrace'),
+  ],
+};
