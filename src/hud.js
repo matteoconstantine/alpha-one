@@ -140,7 +140,7 @@ export class Hud {
     }
   }
 
-  update(match, dt, tab, freeMouse) {
+  update(match, dt, tab, freeMouse, aim) {
     this.clock += dt;
     if (match.phase === 'buy') return text('buytime', time(match.timer));
     if (match.phase === 'result') return text('next', `Next round in ${Math.ceil(match.timer)}`);
@@ -179,6 +179,7 @@ export class Hud {
     }
     $('objective').firstChild.style.transform = `rotate(${angle}rad)`;
     $('cross').style.setProperty('--gap', `${(v.aim ? 2 : 4) + v.recoil * 180}px`);
+    $('cross').style.opacity = Math.max(0, 1 - aim * 1.45);
     this.damage = Math.max(0, this.damage - dt);
     this.hit = Math.max(0, this.hit - dt);
     $('damage').style.opacity = this.damage * 2;

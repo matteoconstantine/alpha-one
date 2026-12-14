@@ -124,14 +124,14 @@ export function settings(profile) {
   dialog(
     'Settings',
     `${slider('volume', 'Master volume', 0)}${slider('sensitivity', 'Mouse sensitivity', 1)}
-    <label>Graphics<select data-setting="quality">${['Performance', 'Balanced', 'High'].map((v, i) => `<option value="${i}" ${i === profile.quality ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label>Graphics<select data-setting="quality">${['Performance', 'High', 'Ultra'].map((v, i) => `<option value="${i}" ${i === profile.quality ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     <button class="primary" data-action="close">Done</button>`,
   );
 }
 
 export function controls() {
   const keys = {
-    Move: 'W A S D',
+    'Move / Run': 'W A S D',
     Look: 'Mouse / Arrows',
     'Fire / Aim': 'LMB / RMB',
     Reload: 'R',

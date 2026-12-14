@@ -55,6 +55,8 @@ function transition() {
   if (match.phase !== 'live') release();
   if (match.phase === 'buy') {
     yaw = pitch = 0;
+    graphics.startRound(match);
+    graphics.draw(match, 0);
   }
   hud.transition(match);
 }
@@ -103,12 +105,11 @@ async function deploy() {
   try {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const { GameView } = await import('./renderer.js');
-    graphics ??= new GameView($('view'), profile.quality);
+    graphics ??= new GameView($('view'));
     await graphics.load(map, profile.quality);
     match = new Match(map, profile.difficulty);
     hud = new Hud(profile);
     transition();
-    graphics.draw(match, 0);
     $('lobby').hidden = true;
     $('game').hidden = false;
     $('modal').close();
@@ -137,6 +138,7 @@ function frame(now) {
     accumulator += dt;
     while (accumulator >= tick) {
       const phase = match.phase;
+      graphics.captureTick(match);
       if (phase === 'live')
         look(
           (keys.has('ArrowRight') - keys.has('ArrowLeft')) * 12,
@@ -164,8 +166,18 @@ function frame(now) {
       accumulator -= tick;
     }
     if (playing()) sound.listen(match.view, match.agents, dt);
-    hud.update(match, dt, keys.has('Tab'), !locked());
-    if (match.phase === 'live' || match.phase === 'result') graphics.draw(match, Math.min(dt, 0.1));
+    if (match.phase === 'live' || match.phase === 'result') {
+      const view = match.view;
+      const local = view === match.player;
+      graphics.draw(
+        match,
+        Math.min(dt, 0.1),
+        accumulator / tick,
+        local ? yaw : view.yaw,
+        local ? pitch : view.pitch,
+      );
+    }
+    hud.update(match, dt, keys.has('Tab'), !locked(), graphics.motion.aim);
   }
   if (match.phase !== 'over') requestAnimationFrame(frame);
 }
@@ -199,6 +211,7 @@ document.addEventListener('click', (event) => {
   }
   if (buy && match?.buy(buy)) {
     sound.play('metal');
+    graphics.draw(match, 0);
     hud.buy(match);
   }
   switch (action) {
@@ -264,17 +277,19 @@ $('modal').addEventListener('input', (e) => {
     profile.muted = false;
     sound.volume();
   }
-  if (key === 'quality' && match) graphics.resize(profile.quality);
+  if (key === 'quality' && match) resize();
   const output = e.target.parentElement.querySelector('output');
   if (output) output.value = e.target.value;
   refresh();
 });
 function look(x, y) {
-  const scale = (0.00045 + profile.sensitivity * 0.000037) * (aiming ? 0.65 : 1);
+  if (!match.player.alive) return;
+  // Match sensitivity to the current lens, including midway through ADS.
+  const zoom = Math.tan((graphics.motion.fov * Math.PI) / 360) / Math.tan((71 * Math.PI) / 360);
+  const scale = (0.00045 + profile.sensitivity * 0.000037) * Math.min(1, zoom);
   yaw += x * scale;
   pitch = Math.max(-1.54, Math.min(1.54, pitch - y * scale));
-  graphics.swayX = Math.max(-0.08, Math.min(0.08, graphics.swayX + x * scale * 0.32));
-  graphics.swayY = Math.max(-0.08, Math.min(0.08, graphics.swayY + y * scale * 0.32));
+  graphics.motion.look(x * scale, y * scale);
 }
 window.addEventListener('keydown', (e) => {
   if (loading || !match || $('modal').open || match.phase === 'over') return;
@@ -293,9 +308,12 @@ window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => {
   if (match && !paused && !loading) pause();
 });
-window.addEventListener('resize', () => {
-  if (match) graphics.resize(profile.quality);
-});
+function resize() {
+  if (!match || loading) return;
+  graphics.resize(profile.quality);
+  if (paused || match.phase !== 'live') graphics.draw(match, 0);
+}
+window.addEventListener('resize', resize);
 document.addEventListener('pointerlockchange', () => {
   if (locked() && !playing()) document.exitPointerLock();
   else if (!locked() && playing()) pause();
