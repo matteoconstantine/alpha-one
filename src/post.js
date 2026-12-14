@@ -61,7 +61,7 @@ const atmosphere = /* glsl */ `
       pos += stepSun;
     }
     float alignment = max(dot(ray, sunView), 0.);
-    float phase = .12 + .83 * pow(alignment, 6.) + 2.2 * pow(alignment, 44.);
+    float phase = .055 + .5 * pow(alignment, 6.) + 1.25 * pow(alignment, 44.);
     return sunlight * phase * (1. - exp(-lengthM * haze)) * light / float(FOG_SAMPLES);
   }
 
@@ -72,6 +72,21 @@ const atmosphere = /* glsl */ `
     float jitter = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584))));
     if (-p.z < 60.) base *= contact(p, normal, jitter);
     gl_FragColor = vec4(base + shafts(p, jitter), 1.);
+  }
+`;
+
+// Saturated optics can be bright even at low luminance. Bound only the
+// *scattered* energy: a tiny solar glint on water shouldn't veil the level.
+const highlights = /* glsl */ `
+  varying vec2 vUv;
+  uniform sampler2D tDiffuse;
+  uniform float luminosityThreshold, smoothWidth;
+  void main() {
+    vec3 c = texture2D(tDiffuse,vUv).rgb;
+    float peak = max(c.r, max(c.g,c.b));
+    float key = max(luminance(c), peak * .64);
+    float mask = smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, key);
+    gl_FragColor = vec4(c * (mask * min(1., 4. / max(.01, peak))), mask);
   }
 `;
 
@@ -171,8 +186,9 @@ export class Cinema {
     composer.addPass(foreground);
     // A luminance key in linear space selects super-white radiance only.
     // It includes reflective highlights without a second draw of all emitters.
-    this.bloom = new UnrealBloomPass(new T.Vector2(64, 64), 0.36, 0.48, 1.28);
-    this.bloom.highPassUniforms.smoothWidth.value = 0.32;
+    this.bloom = new UnrealBloomPass(new T.Vector2(64, 64), 0.245, 0.28, 1.22);
+    this.bloom.materialHighPassFilter.fragmentShader = highlights;
+    this.bloom.highPassUniforms.smoothWidth.value = 0.48;
     this.bloomScale = ultra ? 1 : 0.62;
     composer.addPass(this.bloom);
     this.film = new ShaderPass(
