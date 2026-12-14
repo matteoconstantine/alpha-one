@@ -30,6 +30,21 @@ function observePasses() {
   };
 }
 
+// Bound the game time between input observations on software GL. Otherwise
+// a whole firefight can finish while the test waits for one screenshot.
+// Pauses return to the real timestamp, just as resume() resets the clock.
+function paceInputChecks() {
+  const request = window.requestAnimationFrame.bind(window);
+  let last;
+  window.requestAnimationFrame = (callback) =>
+    request((now) => {
+      if (document.getElementById('hud')?.hidden === false && !document.getElementById('modal').open) {
+        last = Math.min(now, (last ?? now) + 1000 / 15);
+      } else last = undefined;
+      callback(last ?? now);
+    });
+}
+
 test('change settings, view the field guide, and persist the selected operation', async ({
   page,
 }, testInfo) => {
@@ -98,6 +113,7 @@ for (const [index, name] of ['Blackridge', 'Port Ember', 'Sunfall'].entries()) {
     test.setTimeout(135000);
     await page.setViewportSize({ width: 864, height: 540 });
     await page.addInitScript(observePasses);
+    await page.addInitScript(paceInputChecks);
     await page.goto('/');
     await page.getByText(name).click();
     await page.locator('#levels button').nth(index).click();
