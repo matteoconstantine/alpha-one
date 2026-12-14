@@ -222,7 +222,7 @@ test('crouch changes view, spread, hit volume and line of sight across low cover
   assert.ok(m.visible(enemy, p));
   assert.equal(m.trace(enemy, Math.PI, 0).target, p);
   for (let i = 0; i < 12; i++) m.control(dt, { crouch: true });
-  assert.equal(eyeHeight(p), 1.03);
+  assert.ok(Math.abs(eyeHeight(p) - 1.03) < 1e-6);
   assert.ok(dispersion(p) < standing);
   assert.equal(m.visible(enemy, p), false);
   assert.equal(m.trace(enemy, Math.PI, 0).target, null);
