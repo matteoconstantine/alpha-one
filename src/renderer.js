@@ -89,6 +89,35 @@ class Brass {
   }
 }
 
+// A single instanced contact layer grounds feet even where the sun is
+// occluded, or when dynamic shadows have been disabled.
+function contacts(count) {
+  const size = 64;
+  const alpha = new Uint8Array(size * size);
+  for (let i = 0; i < alpha.length; i++) {
+    const r = Math.hypot((i % size) + 0.5 - size / 2, Math.floor(i / size) + 0.5 - size / 2);
+    alpha[i] = 255 * Math.max(0, 1 - (r * 2) / size) ** 1.65;
+  }
+  const mask = new T.DataTexture(alpha, size, size, T.RedFormat);
+  mask.magFilter = T.LinearFilter;
+  mask.needsUpdate = true;
+  const mesh = new T.InstancedMesh(
+    new T.PlaneGeometry(1.4, 1.12).rotateX(-Math.PI / 2),
+    new T.ShaderMaterial({
+      uniforms: { mask: { value: mask } },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `varying vec2 vUv;
+        void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }`,
+      fragmentShader: `varying vec2 vUv; uniform sampler2D mask;
+        void main(){ gl_FragColor = vec4(.003,.005,.008,.78*texture2D(mask,vUv).r); }`,
+    }),
+    count,
+  );
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 export class GameView {
   constructor(canvas) {
     this.renderer = new T.WebGLRenderer({
@@ -103,6 +132,7 @@ export class GameView {
       this.renderer.extensions.has('EXT_color_buffer_float') ||
       this.renderer.extensions.has('EXT_color_buffer_half_float');
     this.camera = new T.PerspectiveCamera(71, 1, 0.04, 300);
+    this.toCamera = new T.Quaternion();
     this.overlay = new T.PerspectiveCamera(64, 1, 0.01, 5);
     this.hands = new T.Scene();
     this.key = new T.DirectionalLight(0xffedcc, 2.7);
@@ -118,6 +148,8 @@ export class GameView {
     this.motion = new ViewMotion();
     this.time = 0;
     this.actors = Array.from({ length: 11 }, (_, i) => createActor(Math.floor(i / 5)));
+    this.contacts = contacts(this.actors.length);
+    this.contactMatrix = new T.Matrix4();
     this.poses = this.actors.map(() => ({ x: 0, z: 0, yaw: 0 }));
     this.pool = Array.from({ length: 24 }, () => {
       const trail = new T.Line(
@@ -138,7 +170,7 @@ export class GameView {
     const scene = (this.scene = new T.Scene());
     this.world = await buildWorld(scene, map, this.renderer, this.hands, this.hdr);
     this.key.color.copy(this.world.lights.sun.color);
-    scene.add(...this.actors, this.worldFlash, this.remoteFlash);
+    scene.add(...this.actors, this.contacts, this.worldFlash, this.remoteFlash);
     this.resize(quality);
     for (const fx of this.pool) {
       scene.add(fx.trail, fx.dust);
@@ -153,7 +185,7 @@ export class GameView {
     this.world = null;
     this.quality = null;
     // Actors and transient effects share geometry across deployments.
-    this.scene.remove(...this.actors, this.worldFlash, this.remoteFlash);
+    this.scene.remove(...this.actors, this.contacts, this.worldFlash, this.remoteFlash);
     for (const fx of this.pool) this.scene.remove(fx.trail, fx.dust);
     disposeScene(this.scene);
     this.scene = null;
@@ -189,8 +221,8 @@ export class GameView {
               quality === 2,
             );
     }
-    renderer.setPixelRatio(Math.min(devicePixelRatio, ratio, Math.sqrt(pixels / (width * height))));
-    renderer.setSize(width, height, false);
+    const scale = Math.min(devicePixelRatio, ratio, Math.sqrt(pixels / (width * height)));
+    renderer.setDrawingBufferSize(width, height, scale);
     const size = renderer.getDrawingBufferSize(new T.Vector2());
     this.post?.resize(size.x, size.y);
     resizeWater(size.x, size.y, quality);
@@ -279,6 +311,13 @@ export class GameView {
       ? Math.atan2(hostage.x - hostage.leader.x, hostage.z - hostage.leader.z)
       : Math.PI;
     animateActor(actors[10], { time: this.time, speed: hostage.moving ? 4 : 0, dead: !hostage.hp });
+    this.contacts.count = 0;
+    for (const actor of actors) {
+      if (!actor.visible) continue;
+      const { x, z } = actor.position;
+      this.contacts.setMatrixAt(this.contacts.count++, this.contactMatrix.makeTranslation(x, 0.012, z));
+    }
+    this.contacts.instanceMatrix.needsUpdate = true;
     for (const fx of this.pool) {
       fx.life -= dt;
       if (fx.life <= 0) {
@@ -324,10 +363,9 @@ export class GameView {
       });
       // The hands are in camera space. Rotate key and probe back into that
       // space so specular highlights move when turning toward the sun.
-      const rotation = this.hands.environmentRotation;
-      rotation.copy(camera.rotation);
-      rotation.setFromQuaternion(camera.quaternion.clone().invert());
-      this.key.position.copy(this.world.lights.direction).applyEuler(rotation);
+      this.toCamera.copy(camera.quaternion).invert();
+      this.hands.environmentRotation.setFromQuaternion(this.toCamera);
+      this.key.position.copy(this.world.lights.direction).applyQuaternion(this.toCamera);
       this.localFlash.intensity = flash * 0.54;
       const { flare, eject } = item.userData.joints;
       if (flash) flare.getWorldPosition(this.localFlash.position);

@@ -260,6 +260,8 @@ function geometry(scene, rand, aniso, surfaces) {
       sphere: () => new THREE.SphereGeometry(0.5, 7, 4),
       plane: () => new THREE.PlaneGeometry(),
       frond: palmFrond,
+      shrub: () => rosette(false),
+      flower: () => rosette(true),
     };
     for (const { type, shape, entries } of instances.values()) {
       const mesh = new THREE.InstancedMesh(
@@ -623,6 +625,44 @@ function villa(g, b, num) {
   });
 }
 
+// A creased midrib and a pair of curved wings per blade. Give the shorter
+// outer leaves a wider spread and spiral in toward the upright crown.
+function rosette(flower) {
+  const geometry = new THREE.BufferGeometry();
+  const positions = [],
+    uvs = [],
+    indices = [];
+  const blades = flower ? 7 : 17;
+  for (let j = 0; j < blades; j++) {
+    const t = j / blades,
+      angle = flower ? t * tau : 2.4 * j;
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    const reach = flower ? 0.5 : 0.51 - 0.34 * t;
+    const rise = flower ? 0.47 + 0.08 * Math.sin(j * 4) : 0.24 + t * 0.78;
+    const width = flower ? 0.192 : 0.105;
+    const point = (r, y, w) => [reach * r * c - width * w * s, y, reach * r * s + width * w * c];
+    const middle = rise * 0.66 + (flower ? -0.03 : 0.21);
+    const i = positions.length / 3;
+    positions.push(
+      0,
+      0,
+      0,
+      ...point(0.61, middle, -1),
+      ...point(0.63, middle + 0.048, 0),
+      ...point(0.61, middle, 1),
+      ...point(1, rise, 0.2),
+    );
+    uvs.push(0.5, 0, 0, 0.58, 0.5, 0.6, 1, 0.58, 0.5, 1);
+    indices.push(i, i + 1, i + 2, i + 1, i + 4, i + 2, i, i + 2, i + 3, i + 2, i + 4, i + 3);
+  }
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 function garden(g, { x, z, w, d, h }) {
   g.box(x, h / 2, z, w, h, d, 0xf0dbb2, 'stucco');
   g.box(x, h - 0.17, z, w + 0.02, 0.12, d + 0.02, 0x266986, 'stone');
@@ -633,22 +673,24 @@ function garden(g, { x, z, w, d, h }) {
     const u = x + (g.rand() - 0.5) * (w - 0.6),
       v = z + (g.rand() - 0.5) * (d - 0.6);
     const height = h + 0.25 + g.rand() * 0.24;
-    const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.6, i * 1.48, 0.53));
-    g.instance('leaf', 'sphere', i % 3 ? 0x466636 : 0x869832, u, h + 0.17, v, 0.55, 0.42, 0.48);
-    g.instance(
-      'leaf',
-      'sphere',
-      i % 4 ? 0x809e45 : 0xa1b742,
-      u + 0.13,
-      height - 0.05,
-      v,
-      0.17,
-      0.29,
-      0.12,
-      tilt,
-    );
-    if (i % 2)
-      g.instance('leaf', 'sphere', i % 3 ? 0xff5381 : 0xe71d4c, u + 0.21, height, v, 0.13, 0.113, 0.17);
+    const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, i * 1.48, 0.06));
+    const green = [0x63962c, 0x548248, 0x91aa46, 0x76b83f][i % 4];
+    g.instance('leaf', 'shrub', green, u, h + 0.06, v, 0.73, height - h - 0.04, 0.72, tilt);
+    if (i % 2) {
+      tilt.setFromEuler(new THREE.Euler(0.66, i * 2.4, 0.41));
+      g.instance(
+        'leaf',
+        'flower',
+        i % 3 ? 0xff5381 : 0xe71d4c,
+        u + 0.05,
+        height - 0.056,
+        v,
+        0.186,
+        0.166,
+        0.186,
+        tilt,
+      );
+    }
   }
 }
 
