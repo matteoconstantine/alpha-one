@@ -1,0 +1,444 @@
+#game,
+#view,
+#hud,
+#round,
+#board,
+#damage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#game {
+  background: #0a1014;
+  font: 700 22px var(--display);
+}
+#hud,
+#board {
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000b;
+}
+#hud > *,
+#round > * {
+  position: absolute;
+}
+#radar,
+#score,
+#objective,
+#vitals,
+#ammo,
+#feed div,
+#prompt:not(:empty),
+#spectate:not(:empty) {
+  background: linear-gradient(105deg, #0d1c27eb, #071018b8);
+  border: 1px solid #d2f5ff32;
+  box-shadow:
+    0 3px 13px #0002,
+    inset 0 1px #ffffff09;
+  border-radius: 2px;
+}
+#radar {
+  left: 2.5vw;
+  top: 3.5vh;
+  width: clamp(115px, 13vw, 220px);
+  background: radial-gradient(ellipse at bottom, #132c3abd, #07121be0);
+  outline: 1px solid #92e7fd73;
+  outline-offset: -4px;
+}
+#score,
+#vitals,
+#ammo,
+#objective,
+#prompt,
+#spectate {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 18px;
+}
+#score,
+#prompt,
+#spectate,
+#objective {
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+#score {
+  top: 3.5vh;
+  gap: 17px;
+  padding: 7px 17px;
+  font-size: 30px;
+  line-height: 1.12;
+  background: linear-gradient(90deg, #0d2a3ae6, #080f18df 42%, #080f18df 58%, #38201ce6);
+}
+#blue,
+#red {
+  position: relative;
+  min-width: 50px;
+  text-shadow: 0 0 15px currentColor;
+}
+#blue::after,
+#red::after {
+  content: '';
+  display: block;
+  height: 3px;
+  width: 100%;
+  position: absolute;
+  bottom: -8px;
+  background: linear-gradient(90deg, currentColor var(--alive), #bbc6d054 var(--alive));
+  mask: repeating-linear-gradient(90deg, black 0 17%, transparent 17% 20%);
+}
+#red::after {
+  transform: scaleX(-1);
+}
+#blue {
+  color: #70d4ff;
+}
+#red,
+.loss {
+  color: #ff8862;
+}
+#score small {
+  font-size: 10px;
+  color: inherit;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #020a0c;
+}
+#number {
+  color: #c5d2db !important;
+}
+#objective {
+  top: calc(3.5vh + 73px);
+  text-transform: uppercase;
+  color: #ffb951;
+  font: 500 12px var(--mono);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  padding: 6px 13px;
+  border-color: #ffc87659;
+  text-shadow: 0 0 10px #f7b23a5e;
+}
+#objective i {
+  font: 700 21px/1 var(--display);
+  color: #ffce7a;
+}
+#feed {
+  top: 3.5vh;
+  right: 2.5vw;
+  text-align: right;
+  font-size: 18px;
+}
+#feed div {
+  margin-bottom: 4px;
+  padding: 6px 12px;
+}
+#feed small {
+  display: inline;
+  padding: 0 10px;
+  font-size: 11px;
+}
+#cross,
+#hit {
+  top: 50%;
+  left: 50%;
+  width: 2px;
+  height: 2px;
+  background: white;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0 1px #111);
+  color: white;
+  --gap: 4px;
+}
+#cross:before,
+#cross:after,
+#hit:before,
+#hit:after {
+  content: '';
+  position: absolute;
+  inset: 0 auto auto 0;
+  background: transparent;
+  width: 6px;
+  height: 2px;
+  left: -2px;
+  box-shadow:
+    calc(-3px - var(--gap)) 0,
+    calc(3px + var(--gap)) 0;
+}
+#cross:after,
+#hit:after {
+  transform: rotate(90deg);
+}
+#hit {
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+  --gap: 12px;
+}
+#damage {
+  background: radial-gradient(ellipse, transparent 38%, #d32013db 99%);
+  opacity: 0;
+}
+#vitals,
+#ammo {
+  bottom: 4vh;
+  font-size: clamp(26px, 2.2vw, 38px);
+  line-height: 1;
+  padding-block: 12px;
+}
+#vitals {
+  left: 2.5vw;
+  border-left: 3px solid #72d6fd;
+  box-shadow: inset 6px 0 18px #70d4ff15;
+}
+#vitals.low {
+  border-left-color: #ff684d;
+}
+#vitals.low #hp,
+#ammo.low #mag {
+  color: #ff865d;
+  text-shadow: 0 0 12px #ff633670;
+}
+#vitals svg:first-of-type {
+  color: #ff9169;
+}
+#vitals svg:last-of-type {
+  color: #70d4ff;
+}
+#wallet {
+  border-left: 1px solid #ffffff50;
+  padding-left: 14px;
+  color: #92f2aa;
+}
+#ammo {
+  right: 2.5vw;
+  min-width: 12vw;
+}
+#ammo::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: -1px;
+  right: -1px;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent) var(--remaining), #abc1d54d var(--remaining));
+  filter: drop-shadow(0 0 4px #ff88457d);
+}
+#ammo.low::after {
+  --accent: #ff452e;
+}
+#reserve,
+#weapon,
+#wallet {
+  font-size: 14px;
+}
+#weapon {
+  color: #fff;
+  margin-right: auto;
+  padding-right: 12px;
+  border-right: 1px solid #ffffff50;
+}
+#prompt,
+#spectate {
+  top: 60%;
+  text-transform: uppercase;
+  font-size: 18px;
+  letter-spacing: 0.055em;
+}
+#spectate {
+  top: auto;
+  bottom: 4vh;
+  color: #70d4ff;
+}
+#round,
+#board {
+  display: grid;
+  place-items: center;
+  background: #03090f94;
+  backdrop-filter: blur(5px);
+}
+#round.buy {
+  background: radial-gradient(ellipse, #1024391c, #080d15a6);
+  backdrop-filter: blur(3px);
+}
+#round.buy .panel {
+  background: linear-gradient(130deg, #1a2a36f5, #080e14fa);
+  border-top: 2px solid var(--accent);
+  width: min(94vw, 780px);
+}
+#round.result {
+  background: linear-gradient(transparent, #03090fb8, transparent);
+  backdrop-filter: none;
+  pointer-events: none;
+}
+.result-banner {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  text-transform: uppercase;
+  text-shadow: 0 2px 10px #000;
+}
+.result-banner h2 {
+  font-size: clamp(60px, 7vw, 130px);
+}
+.result-banner b {
+  font-size: 48px;
+}
+.result-banner small {
+  color: white;
+}
+.panel {
+  width: min(94vw, 710px);
+  font: 600 21px var(--display);
+}
+.panel .eyebrow {
+  margin-bottom: 18px;
+}
+#buytime {
+  font-size: 17px;
+  color: white;
+}
+.shop-head b {
+  font-size: 30px;
+  color: #96edb2;
+  text-shadow: 0 0 16px #57fb8b40;
+}
+.shop {
+  margin-block: 22px;
+}
+.shop button {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 16px 0;
+  font-size: 22px;
+  background-image:
+    radial-gradient(ellipse at center 30%, #758ba343, transparent 74%),
+    repeating-linear-gradient(90deg, #d3e9f805 0 1px, transparent 1px 14px);
+}
+.shop .owned {
+  background-color: #58351d36;
+  box-shadow:
+    inset 0 -2px var(--accent),
+    inset 0 0 23px #e77e2522;
+}
+.item {
+  object-fit: contain;
+  filter: drop-shadow(0 8px 7px #0009);
+}
+.shop .item {
+  width: 94%;
+  height: 82px;
+  transition: transform 0.22s;
+}
+.shop button:enabled:hover .item {
+  transform: translateY(-3px) scale(1.04);
+}
+.shop button:disabled:not(.owned) {
+  opacity: 0.54;
+}
+.shop small {
+  font-size: 12px;
+}
+.shop .owned small {
+  color: var(--accent);
+}
+.help {
+  margin-top: 20px;
+}
+.tables {
+  gap: 3vw;
+  margin-top: 24px;
+}
+table {
+  border-collapse: collapse;
+  font-size: 19px;
+}
+td,
+th {
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  padding: 7px;
+}
+td:first-child,
+th:first-child {
+  text-align: left;
+}
+.out {
+  opacity: 0.6;
+}
+@media (max-height: 530px) {
+  .panel {
+    padding: 14px 18px;
+  }
+  .panel h2 {
+    font-size: 32px;
+  }
+  .panel .eyebrow {
+    margin-bottom: 8px;
+  }
+  .panel p,
+  .shop {
+    margin-block: 10px;
+  }
+  .tables,
+  .help {
+    margin-top: 10px;
+  }
+  .shop button {
+    padding: 8px 0;
+  }
+  .shop .item {
+    height: 48px;
+  }
+  .panel button.primary {
+    min-height: 40px;
+  }
+  table {
+    font-size: 16px;
+  }
+  td,
+  th {
+    padding: 4px;
+  }
+}
+@media (max-width: 680px) {
+  .panel {
+    padding: 15px;
+  }
+  .shop button {
+    font-size: 16px;
+  }
+  .shop small {
+    font-size: 9px;
+  }
+  .shop .item {
+    height: 36px;
+  }
+  .shop-head h2 {
+    font-size: 29px;
+  }
+  td,
+  th {
+    padding: 4px;
+  }
+  table {
+    font-size: 15px;
+  }
+  #feed {
+    top: 25vh;
+    font-size: 14px;
+  }
+  #radar {
+    width: 21vw;
+  }
+  #vitals,
+  #ammo,
+  #score {
+    padding: 6px;
+    gap: 6px;
+  }
+  #weapon,
+  #wallet {
+    display: none;
+  }
+}
