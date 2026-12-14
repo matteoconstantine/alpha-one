@@ -5,7 +5,7 @@ import { aperture, designs, shell } from './viewmodel-shells.js';
 const { sin, cos, PI } = Math;
 const { clamp, damp, smoothstep } = T.MathUtils;
 const hide = [0x252c30,'leather'], black = [0x10171b,'polymer'];
-const flex = [0x444c51,'grip'], pad = [0x394248,'polymer'];
+const flex = [0x363c40,'grip'], pad = [0x394248,'polymer'];
 const navy = [0x364554,'cloth'], webbing = [0x252d34,'weave'];
 const steel = [0x86949c,'metal'], stitch = 0xa9ac9a;
 
@@ -23,7 +23,8 @@ function sleeve(b, left) {
   };
   // Scalloped folds, double piping, webbing and a molded closure.
   cuff(navy,[[46,88],[59,95],[65,109],[62,117],[68,124],[64,133],[71,143],
-    [68,155],[72,176],[69,189],[77,206],[75,216],[83,242],[95,392],[97,475]]);
+    [68,155],[72,176],[69,189],[77,206],[75,216],[83,242],[81,258],[87,279],
+    [85,301],[88,326],[92,358],[95,392],[97,475]]);
   cuff(hide,[[33,0],[43,13],[48,36],[47,43],[52,52],[54,84],[57,96],[49,109]]);
   cuff(webbing,[[49,48],[53,50],[58,88],[59,91],[55,96]]);
   for (const t of [55,85]) b.drum(pad,...point(0,t,0),49+t*.13,49+t*.13,4,rot);
@@ -31,7 +32,8 @@ function sleeve(b, left) {
   b.drum(0xaf8252,...point(0,98,0),62,61,2,rot);
   b.block(black,...point(0,73,55),54,39,10,3,rot);
   b.block(pad,...point(0,73,60),48,32,5,2,rot);
-  b.mark('A1',0xe7e1c8,...point(1,73,63),35,23,rot);
+  const badge = new T.Euler().setFromRotationMatrix(frame.clone().multiply(new T.Matrix4().makeRotationZ(PI)));
+  b.mark('A1',0xe7e1c8,...point(1,73,63),35,23,badge.toArray().slice(0,3));
   for (const x of [-20,20]) {
     b.block(steel,...point(x,73,63),2,19,2,0,rot);
     b.block(black,...point(x,136,67),9,37,8,1,rot);
@@ -58,8 +60,9 @@ function thumb(parent) {
   b.finish();
 }
 
-function glove(frame, left, kit) {
-  const parent = left ? joint(frame,'left',...kit.palm) : joint(frame,'right',22,-89,18);
+function glove(left) {
+  const parent = new T.Group();
+  parent.name = left ? 'left' : 'right';
   const b = batch(parent,true);
   sleeve(b,left);
   if (left) {
@@ -80,15 +83,22 @@ function glove(frame, left, kit) {
   } else {
     b.oval(hide,16,1,5,84,111,95,[.18,.17]);
     b.block(webbing,43,0,0,31,82,71,14,[.17,.12]);
-    b.oval(flex,-10,24,21,64,40,51,[.19,.68]);
+    curve(b,hide,18,[[11,4,23],[-14,14,38],[-42,23,35],[-59,32,16],[-65,34,-5]]);
+    b.oval(flex,-65,34,-5,33,32,35);
+    b.block(pad,-37,22,47,40,24,12,5,[.13,-.22,-.26]);
+    for (let i = 0; i < 4; i++) {
+      b.block(black,-50+i*7,26-i*2,50+i*1.5,2,15,3,0,[.13,-.22,-.26]);
+    }
     for (let i = 0; i < 4; i++) {
       const y = 30-i*21;
-      curve(b,hide,11-i*.4,[[21,y,0],[16,y,-35],[-10,y,-55],[-42,y,-49],[-55,y,-29]]);
-      b.oval(flex,-55,y,-29,21,20,31);
+      curve(b,hide,11-i*.4,[[21,y,0],[16,y,-35],[-10,y,-64],[-52,y,-61],[-62,y,-48],[-62,y,-24]]);
+      b.oval(flex,-62,y,-23,21,20,26);
+      b.block(pad,-69,y,-39,8,16,23,3);
       b.block(pad,28,y,-28,17,17,27,6,[0,-.27]);
     }
   }
   b.finish();
+  return parent;
 }
 
 function glassFilm(index, kit) {
@@ -183,14 +193,19 @@ function hologram(parent, kit, index) {
   layer('reticle',new T.PlaneGeometry(32,32),projection(index,kit),5,2);
 }
 
+// All three rigs share the gloves' geometry and textures, not their joints.
+let leftGlove, rightGlove;
 export function buildView(index) {
   const root = new T.Group();
   const art = joint(root,'art');
   art.scale.setScalar(.001);
   const frame = shell(art,index);
   const kit = designs[index];
-  glove(frame,false,kit);
-  glove(frame,true,kit);
+  const left = (leftGlove ??= glove(true)).clone();
+  const right = (rightGlove ??= glove(false)).clone();
+  left.position.set(...kit.palm);
+  right.position.set(22,-89,18);
+  frame.add(left,right);
   hologram(art,kit,index);
   return root;
 }

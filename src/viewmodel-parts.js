@@ -4,12 +4,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const { abs, sin, cos, PI, max } = Math;
 const finishes = ['paint', 'metal', 'polymer', 'cloth', 'grip', 'weave', 'leather', 'glass'];
-// The eight tiny swatches are in linear light. Their luminance exceeds the
-// bloom threshold even when the equipment is in the shade.
-const lights = [0xff811c, 0xbdff46, 0x29edff, 0xff5335, 0xfff3c2, 0x9ec6ff];
+// These swatches are converted to linear light for the HDR overlay.
+const lights = [0xff811c, 0xbdff46, 0x29edff, 0xff5335];
 const labels = [
   'ARC–9', 'VEKTOR', 'ATLAS', 'A1', 'RESCUE', '///', 'CIVIL', 'A // 01',
-  '09', '17', '06', 'serial', 'hatch', 'seam', 'mesh', 'chevron',
+  '09', 'serial', 'hatch', 'seam', 'mesh', 'chevron',
 ];
 
 export function texture(paint, size = 1024) {
@@ -72,10 +71,12 @@ function decals(ctx, random) {
 
 function dataMap(data, size) {
   const map = new T.DataTexture(data, size, size);
-  map.flipY = map.generateMipmaps = map.needsUpdate = true;
+  map.flipY = true;
+  map.generateMipmaps = true;
   map.magFilter = T.LinearFilter;
   map.minFilter = T.LinearMipmapLinearFilter;
   map.anisotropy = 4;
+  map.needsUpdate = true;
   return map;
 }
 
@@ -89,7 +90,7 @@ function surface() {
   let seed = 761;
   const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
   const map = texture((ctx) => {
-    const relief = new Float32Array(size * size / 2);
+    const relief = new Float32Array(size * size / 2 + size * 2);
     const image = ctx.createImageData(size, size / 2);
     for (let y = 0; y < size / 2; ++y) {
       const brush = (random() - .5) * 18;
@@ -115,16 +116,16 @@ function surface() {
             const thread = fabric
               ? sin(x * 1.05) * cos(y * 1.05) - (x % 40 < 2 || y % 40 < 2 ? .65 : 0)
               : sin((x + ((x >> 3) % 2 ? y : -y)) * .79);
-            height = thread * 28 + grain * 15;
-            tone = 215 + thread * 30 + grain * 37;
-            metal = fabric ? 0 : 65; rough = (fabric ? 205 : 108) + thread * 25;
+            height = thread * (fabric ? 19 : 10) + grain * 14;
+            tone = 215 + thread * (fabric ? 24 : 13) + grain * 37;
+            metal = fabric ? 0 : 65; rough = (fabric ? 205 : 128) + thread * 14;
             break;
           }
           case 4: {
-            const a = (x + (y >> 4) % 2 * 8) % 16 - 8, b = y % 16 - 8;
-            const pad = Math.min(1, max(0, (47 - a * a - b * b) / 24));
-            height = pad * 54 + grain * 18;
-            tone = 181 + pad * 45 + grain * 37;
+            const a = (x + (y >> 3) % 2 * 4) % 8 - 4, b = y % 8 - 4;
+            const pad = Math.min(1, max(0, (11 - a * a - b * b) / 6));
+            height = pad * 21 + grain * 18;
+            tone = 188 + pad * 25 + grain * 37;
             metal = 0; rough = 178 - pad * 24;
             break;
           }
@@ -132,7 +133,7 @@ function surface() {
             height = 0; tone = 240 + brush * .15; metal = 153; rough = 34;
             break;
         }
-        relief[p] = height;
+        relief[p + size] = height;
         image.data[i] = image.data[i + 1] = image.data[i + 2] = tone;
         image.data[i + 3] = 255;
         orm[i + 1] = rough;
@@ -140,10 +141,11 @@ function surface() {
       }
     }
     for (let p = 0; p < size * size; p++) {
-      const i = p * 4;
-      if (p >= relief.length) orm[i + 1] = 134;
-      normals[i] = 128 + ((relief[p - 1] - relief[p + 1]) || 0);
-      normals[i + 1] = 128 + ((relief[p + size] - relief[p - size]) || 0);
+      const i = p * 4, j = p + size;
+      const plain = p >= size * size / 2;
+      if (plain) orm[i + 1] = 134;
+      normals[i] = plain ? 128 : 128 + relief[j - 1] - relief[j + 1];
+      normals[i + 1] = plain ? 128 : 128 + relief[j + size] - relief[j - size];
       normals[i + 2] = normals[i + 3] = orm[i + 3] = 255;
     }
     ctx.putImageData(image, 0, 0);
@@ -164,12 +166,13 @@ function surface() {
     emission.set([c.r * 255, c.g * 255, c.b * 255, 255], 4 * (8 * 8 + i));
   });
   const emissiveMap = new T.DataTexture(emission, 8, 16);
-  emissiveMap.flipY = emissiveMap.needsUpdate = true;
+  emissiveMap.flipY = true;
+  emissiveMap.needsUpdate = true;
   const packed = dataMap(new Uint8Array(orm.buffer), size);
   return new T.MeshStandardMaterial({
     vertexColors: true, map, metalness: 1, roughness: 1, metalnessMap: packed, roughnessMap: packed,
     normalMap: dataMap(new Uint8Array(normals.buffer), size),
-    emissiveMap, emissive: 0xffffff, emissiveIntensity: 4.2,
+    emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.8,
   });
 }
 
@@ -211,13 +214,14 @@ export function batch(parent, close = false) {
     g.computeBoundingBox();
     const center = g.boundingBox.getCenter(new T.Vector3());
     const span = g.boundingBox.getSize(new T.Vector3());
-    const scale = .22 / max(span.x, span.y, span.z, close ? 100 : .28);
+    const scale = .22 / max(span.x, span.y, span.z, close ? 74 : .28);
     const u0 = (sample % 4 + .5) / 4, v0 = 1 - (Math.floor(sample / 4) + .5) / 4;
     for (let i = 0; i < position.count; i++) {
       const nx = abs(normal.getX(i)), ny = abs(normal.getY(i)), nz = abs(normal.getZ(i));
       const edge = 1 - max(nx, ny, nz);
-      const relief = cloth || kind === 'cloth' || kind === 'leather' ? 0 : edge * .16;
-      const shade = .94 + normal.getY(i) * .13 + edge * .48;
+      const relief = kind === 'cloth' || kind === 'leather' || kind === 'grip' ? 0 : edge * .11;
+      const inset = geometry.type === 'ExtrudeGeometry' && nz < .1;
+      const shade = (.94 + normal.getY(i) * .13 + edge * .48) * (inset ? .64 : 1);
       colors[i * 3] = ink.r * shade + relief;
       colors[i * 3 + 1] = ink.g * shade + relief;
       colors[i * 3 + 2] = ink.b * shade + relief;

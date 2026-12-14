@@ -77,13 +77,13 @@ function arc(b, drive, core, kit) {
   const slots = [];
   for (let i = 0; i < 5; i++) {
     const z = -155+i*11;
-    slots.push([[z,-4],[z+6,-4],[z+12,16],[z+6,16]]);
+    slots.push([[z,-4],[z+8,-4],[z+14,16],[z+6,16]]);
   }
   for (const s of [-1,1]) {
-    drive.block(dark,s*32,5,-126,2,27,62);
-    drive.block(kit.lamp,s*33,7,-126,1,3,57);
-    drive.panel(bone,s*35,4,[[-166,-15],[-166,14],[-149,26],[45,26],[62,12],
-      [62,-10],[40,-21],[10,-21],[-6,-11],[-99,-11],[-109,-17]],1,slots);
+    drive.block(dark,s*33,5,-126,3,27,64);
+    drive.block(kit.lamp,s*35,7,-126,1,3,57);
+    drive.panel(bone,s*36,2.5,[[-166,-15],[-166,14],[-149,26],[45,26],[62,12],
+      [62,-10],[40,-21],[10,-21],[-6,-11],[-99,-11],[-109,-17]],.65,slots);
     drive.panel(orange,s*38,1.5,[[8,-21],[17,-21],[30,26],[21,26]],.35);
     for (let i = 0; i < 3; i++) {
       drive.block(black,s*38,6,29+i*8,2,32,4,0,[.26]);
@@ -104,6 +104,10 @@ function arc(b, drive, core, kit) {
   drive.plate(dark,73,1,chamfer(0,1,44,33,5),.5);
   drive.mark('09',orange,0,3,74.2,39,25);
   for (let i = -1; i <= 1; i++) drive.block(kit.lamp,i*10,-10,74,8,1.6,1);
+  for (const s of [-1,1]) {
+    drive.block(iron,s*24,35,16,4,3,48);
+    for (let i = 0; i < 4; i++) drive.block(steel,s*14,7-i*3,74.4,4,1,.6);
+  }
   rivets(drive,70,17,-21);
   spine(drive,35,-34,7,32,orange);
   core.block(iron,0,0,0,32,30,66,4);
@@ -133,15 +137,16 @@ function vektor(b, drive, core, kit) {
     b.panel(carbon,s*43,4,[[-106,-15],[-80,35],[94,35],[111,21],[89,1],
       [46,1],[29,16],[-61,16],[-83,-15]],1);
     b.panel(lime,s*47,1,[[35,11],[47,1],[62,1],[46,19],[35,34],[23,34]],.4);
-    b.block(iron,s*40,-36,78,6,26,66,3);
-    b.mark('VEKTOR',white,s*43.5,-36,78,58,20,s*PI/2);
+    b.block(iron,s*42,-18,78,10,25,66,3);
+    b.mark('VEKTOR',white,s*47.5,-18,78,58,19,s*PI/2);
+    b.mark('mesh',slate,s*40.3,-47,78,56,17,s*PI/2);
     b.mark('serial',slate,s*46.5,25,-31,55,12,s*PI/2);
     stud(b,s*46,25,-70,5);
     stud(b,s*46,21,90);
     stud(b,s*49,16,-249,3);
     b.block(silver,s*31,41,-177,5,4,147,1);
     for (let i = 0; i < 6; i++) {
-      b.block(i === 0 ? lime : iron,s*33,43,59+i*9,9,5,5,0,[0,0,-s*.32]);
+      b.block(i === 0 ? lime : iron,s*33,45,63+i*8,9,5,5,0,[0,0,-s*.32]);
     }
   }
   // Recessed radial motif; the colored vanes turn independently of the housing.
@@ -165,7 +170,9 @@ function vektor(b, drive, core, kit) {
   }
   rivets(b,141,20,16);
   spine(b,41,-66,13,46,lime);
-  b.mark('hatch',lime,0,44.2,84,25,34,top);
+  b.block(black,0,45,85,46,3,32,1);
+  b.block(iron,0,46,85,42,4,28,1);
+  b.mark('hatch',lime,0,48.2,85,36,14,top);
   core.panel(black,0,55,[[-32,13],[40,13],[22,-46],[-16,-46]],2);
   core.panel(blue,-28,5,[[-31,8],[32,8],[18,-39],[-15,-39]],1);
   core.mark('chevron',lime,-32.2,-11,1,35,13,-PI/2);
@@ -189,8 +196,8 @@ function atlas(b, drive, core, kit) {
     b.block(dark,s*43,8,-278,3,52,187);
     b.block(kit.lamp,s*45,24,-278,2,4,179);
     b.block(brass,s*45,-5,-278,2,9,178);
-    b.panel(sand,s*48,6,[[-384,-16],[-384,24],[-365,39],[-191,39],
-      [-184,20],[-184,-20],[-211,-27],[-371,-27]],1,vents);
+    b.panel(sand,s*49,4,[[-384,-16],[-384,24],[-365,39],[-191,39],
+      [-184,20],[-184,-20],[-211,-27],[-371,-27]],.65,vents);
     b.panel(iron,s*47,6,[[-178,-12],[-180,39],[-72,39],[-55,24],[-65,-27],[-160,-27]],1);
     b.panel(sand,s*47,6,[[-57,37],[105,37],[121,19],[83,-15],[-45,-15]],1.4);
     b.panel(brass,s*52,2,[[-43,-15],[-34,-15],[-44,37],[-53,37]],.5);
@@ -222,7 +229,10 @@ function atlas(b, drive, core, kit) {
   rivets(drive,166,30,15);
   rivets(drive,167,28,-53);
   spine(b,46,-43,23,50,brass);
-  spine(drive,46,125,3,59,sand);
+  spine(drive,47,120,3,59,sand);
+  drive.block(iron,0,36,136,69,7,43,2,[.64]);
+  drive.block(black,0,39,138,56,4,32,1,[.64]);
+  drive.mark('A // 01',sand,0,41,139,41,16,[.64-PI/2]);
   core.panel(iron,0,60,[[-48,13],[44,13],[35,-66],[-19,-72],[-37,-60]],3);
   core.panel(blue,-31,5,[[-41,6],[36,6],[27,-58],[-21,-58]],1.5);
   for (let i = 0; i < 4; i++) core.block(i === 2 ? kit.lamp : silver,-35,-7-12*i,0,4,4,49);
