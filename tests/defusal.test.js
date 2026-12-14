@@ -31,6 +31,32 @@ function hold(m, frames) {
   for (let i = 0; i < frames; i++) m.step(dt, { use: true });
 }
 
+test('only Allies adapt to the player’s site choice and keep it through the middle lane', () => {
+  const m = fixture('attack');
+  const { player, bomb } = m;
+  const [a, b] = m.map.sites;
+  const [, first, second, , , defender] = m.agents;
+  m.nearby = (site) => site;
+  m.skipBuy();
+  player.x = 35;
+  m.step(dt);
+  assert.equal(m.destination(first, dt), b);
+  assert.equal(m.destination(second, dt), a);
+  assert.equal(m.destination(defender, dt), b);
+  const remaining = defender.patrolling;
+  Object.assign(player, point(a));
+  m.step(dt);
+  assert.equal(m.destination(first, dt), a);
+  assert.equal(defender.patrolling, remaining);
+  assert.equal(m.destination(defender, dt), b);
+  player.x = 36;
+  m.step(dt);
+  assert.equal(bomb.plan, a);
+  Object.assign(player, point(b));
+  m.step(dt);
+  assert.equal(m.destination(second, dt), b);
+});
+
 test('attacking player can commit at either site, but not through a barrier or after interrupted input', () => {
   const m = fixture('attack');
   assert.equal(m.attackers, 0);

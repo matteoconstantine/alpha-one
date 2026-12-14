@@ -585,7 +585,13 @@ export class Match {
     } else {
       const goal = this.destination(a, dt);
       this.navigate(a, goal, dt, 3.1, 0.48, a.skill.replan);
-      look = a.memory || a.path[0] || (a.team === this.attackers ? this.map.hostage : this.map.exit);
+      const attacking = a.team === this.attackers;
+      const approach = this.bomb
+        ? (attacking ? this.map.enemySpawn : this.map.spawn)[a.id % 5]
+        : attacking
+          ? this.map.hostage
+          : this.map.exit;
+      look = a.memory || a.path[0] || approach;
     }
     if (b) {
       const height = eyeHeight(b) - eyeHeight(a);

@@ -12,7 +12,10 @@ export class Bomb {
     this.map = match.map;
     this.team = match.attackers;
     this.carrier = match.agents[this.team * 5];
-    this.plan = this.map.sites[Math.floor(match.rng() * this.map.sites.length)];
+    // AI carriers choose an objective. A player can lead the squad to either
+    // site, so split coverage until their route makes a preference clear.
+    this.plan =
+      this.carrier === match.player ? null : this.map.sites[Math.floor(match.rng() * this.map.sites.length)];
     this.position = null;
     this.site = null;
     this.user = null;
@@ -51,11 +54,25 @@ export class Bomb {
     events.push({ type: 'drop', agent: a });
   }
 
-  // Decide once per change of possession, using actual paths through the map.
-  // A nearby player can always take over an interaction with E.
   assign(match) {
+    if (this.carrier === match.player) {
+      const [a, b] = this.map.sites;
+      const difference = distance(match.player, a) - distance(match.player, b);
+      // Hysteresis keeps the squad from oscillating near the middle lane.
+      const preferred = difference > 4 ? b : difference < -4 ? a : null;
+      if (preferred && preferred !== this.plan) {
+        this.plan = preferred;
+        for (const bot of match.agents) {
+          if (bot.team === this.team) bot.patrolling = bot.replan = 0;
+        }
+      }
+      return;
+    }
+    // Choose a replacement once per change of possession, using actual
+    // paths through the map. A player can still take over with E.
     if (this.carrier || this.assignee?.alive) return;
     const team = this.site ? 1 - this.team : this.team;
+    this.assignee = null;
     let quickest = Infinity;
     for (const a of match.agents) {
       if (a === match.player || !a.alive || a.team !== team) continue;
@@ -124,8 +141,8 @@ export class Bomb {
     if (a === this.carrier) return this.plan;
     if (a === this.assignee && !this.user) return this.position;
     if ((a.patrolling -= dt) <= 0) {
-      const defending = a.team !== this.team;
-      const center = this.site || (defending ? this.map.sites[a.id % 2] : this.plan);
+      const sharedPlan = a.team === this.team ? this.plan : null;
+      const center = this.site || sharedPlan || this.map.sites[a.id % 2];
       a.patrolling = 3 + match.rng() * 3;
       a.patrol = match.nearby(center, 2.5 + (a.id % 4));
     }
