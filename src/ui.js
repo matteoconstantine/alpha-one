@@ -58,14 +58,7 @@ function stripes(n) {
 }
 const categories = ['Sidearm', 'SMG', 'Rifle'];
 export const items = [...Object.values(WEAPONS), { id: 'armor', name: 'Armor', price: ARMOR_PRICE }];
-const silhouettes = [
-  'M26 12h65l3 5v9H62l-9 12H40l-3 14H21l6-24-6-7zM42 27l-1 7h9l5-7z',
-  'M3 17h9l18 6h9v-8h5v-4h13v5h27l4 4h19v7H85l-6 6H65l5 17H58l-5-17H43l-5 15H26l5-18-18-5v12H3z',
-  'M2 17h12l10 6h13v-6h4v-6h15v7h26v4h26v5H83v4H64l7 15-12 5-8-18h-9l-6 14H25l5-17-11-1L3 39z',
-  'M35 5h12l8 7 8-7h12l-3 13 5 7-3 26H36l-3-26 5-7zm6 21v3h28v-3zm0 8v3h28v-3z',
-];
-export const equipment = (i) =>
-  `<svg viewBox="0 0 110 56" class="item" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${silhouettes[i]}"/></svg>`;
+export const equipment = (i) => `<img class="item" src="/art/kit-${items[i].id}.webp" alt="" />`;
 
 export function menu(profile, page = 'play') {
   document.querySelectorAll('.page').forEach((el) => (el.hidden = el.id !== page));

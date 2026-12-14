@@ -18,15 +18,38 @@ function radar(match) {
   const scale = 304 / map.depth;
   ctx.scale(scale, scale);
   ctx.translate(-map.width / 2, -map.depth / 2);
-  ctx.fillStyle = '#9db6c02b';
+  ctx.fillStyle = '#9db6c01c';
   ctx.fillRect(0, 0, map.width, map.depth);
-  ctx.fillStyle = '#91a4aeaa';
-  for (const b of map.blocks) ctx.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
+  ctx.fillStyle = '#b5cad113';
+  for (let x = 0; x < map.width; x += 5) ctx.fillRect(x, 0, 0.18, map.depth);
+  for (let z = 0; z < map.depth; z += 5) ctx.fillRect(0, z, map.width, 0.18);
+  ctx.fillStyle = '#95a8b168';
+  ctx.strokeStyle = '#c2d7e088';
+  ctx.lineWidth = 0.22;
+  for (const b of map.blocks) {
+    ctx.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
+    ctx.strokeRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
+  }
   ctx.strokeStyle = '#64dcff';
   ctx.lineWidth = 0.4;
   ctx.beginPath();
   ctx.arc(map.exit.x, map.exit.z, EXIT_RADIUS, 0, 2 * Math.PI);
   ctx.stroke();
+  ctx.save();
+  ctx.translate(view.x, view.z);
+  ctx.rotate(view.yaw);
+  const cone = ctx.createLinearGradient(0, 0, 0, -14);
+  cone.addColorStop(0, '#defcff75');
+  cone.addColorStop(1, '#defcff00');
+  ctx.fillStyle = cone;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-11, -14);
+  ctx.lineTo(11, -14);
+  ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = 0.32;
+  ctx.strokeStyle = '#031823';
   for (const a of agents) {
     if (a.team || !a.alive) continue;
     ctx.save();
@@ -39,7 +62,9 @@ function radar(match) {
     ctx.lineTo(r, r);
     ctx.lineTo(0, r * 0.5);
     ctx.lineTo(-r, r);
+    ctx.closePath();
     ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
   ctx.fillStyle = '#ffb442';
@@ -98,7 +123,7 @@ export class Hud {
   buy(match) {
     const p = match.player;
     $('round').innerHTML = `<div class="panel">
-      <div class="eyebrow">Round ${match.round} &nbsp;/&nbsp; ${match.map.name} <span id="buytime">${time(match.timer)}</span></div>
+      <div class="eyebrow"><span class="bars"></span>Round ${match.round} &nbsp;/&nbsp; ${match.map.name} <span id="buytime">${time(match.timer)}</span></div>
       <div class="shop-head"><h2>Buy equipment</h2><b>${money(p.money)}</b></div>
       <div class="shop">${items
         .map((w, i) => {
@@ -158,6 +183,9 @@ export class Hud {
     text('weapon', WEAPONS[v.weapon].name);
     text('mag', v.ammo);
     text('reserve', `/ ${v.reserve}`);
+    $('ammo').style.setProperty('--remaining', `${(v.ammo / WEAPONS[v.weapon].mag) * 100}%`);
+    $('ammo').classList.toggle('low', v.ammo <= WEAPONS[v.weapon].mag * 0.22);
+    $('vitals').classList.toggle('low', v.hp <= 30);
     text('timer', time(match.timer));
     text('number', `Round ${match.round}`);
     for (const i of [0, 1]) {
@@ -165,6 +193,7 @@ export class Hud {
       const alive = agents.filter((a) => a.team === i && a.alive).length;
       if (el.dataset.count !== `${match.score[i]}:${alive}`) {
         el.dataset.count = `${match.score[i]}:${alive}`;
+        el.style.setProperty('--alive', `${alive * 20}%`);
         el.innerHTML = `${match.score[i]}<small>${alive} alive</small>`;
       }
     }
