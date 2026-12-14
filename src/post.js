@@ -116,8 +116,8 @@ const film = /* glsl */ `
     vec3 rgb = smoothEdge(uvScreen);
     float luma = luminance(rgb);
     // Cool shadows, warm highlights and a soft lens falloff.
-    rgb *= mix(vec3(.86, .996, 1.085), vec3(1.045, 1.01, .965), smoothstep(.012, .55, luma));
-    rgb = mix(vec3(luma), rgb, 1.075);
+    rgb *= mix(vec3(.94, .987, 1.033), vec3(1.036, 1.01, .968), smoothstep(.012, .55, luma));
+    rgb = mix(vec3(luma), rgb, .985);
     vec2 uv = uvScreen - .5;
     rgb *= 1. - (.26 + .16 * focus) * smoothstep(.045, .54, dot(uv, uv));
     gl_FragColor = vec4(max(vec3(0.), rgb), 1.);
@@ -129,7 +129,7 @@ const film = /* glsl */ `
 `;
 
 class AtmospherePass extends ShaderPass {
-  constructor(camera, sun, haze, ultra) {
+  constructor(camera, sun, haze) {
     super(
       new T.ShaderMaterial({
         name: 'Sun shafts and contact occlusion',
@@ -144,7 +144,7 @@ class AtmospherePass extends ShaderPass {
           sunlight: { value: sun.color },
           haze: { value: haze },
         },
-        defines: { AO_SAMPLES: ultra ? 12 : 7, FOG_SAMPLES: ultra ? 18 : 9 },
+        defines: { AO_SAMPLES: 12, FOG_SAMPLES: 18 },
         vertexShader: fullscreen,
         fragmentShader: atmosphere,
         depthTest: false,
@@ -170,7 +170,7 @@ class AtmospherePass extends ShaderPass {
 }
 
 export class Cinema {
-  constructor(renderer, scene, camera, hands, overlay, sun, haze, ultra) {
+  constructor(renderer, scene, camera, hands, overlay, sun, haze) {
     const target = new T.WebGLRenderTarget(1, 1, {
       type: T.HalfFloatType,
       depthTexture: new T.DepthTexture(1, 1),
@@ -179,17 +179,16 @@ export class Cinema {
     // Sizes below are the actual drawing-buffer dimensions, including DPR.
     composer.setPixelRatio(1);
     composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new AtmospherePass(camera, sun, haze, ultra));
+    composer.addPass(new AtmospherePass(camera, sun, haze));
     const foreground = (this.foreground = new RenderPass(hands, overlay));
     foreground.clear = false;
     foreground.clearDepth = true;
     composer.addPass(foreground);
     // A luminance key in linear space selects super-white radiance only.
     // It includes reflective highlights without a second draw of all emitters.
-    this.bloom = new UnrealBloomPass(new T.Vector2(64, 64), 0.245, 0.28, 1.22);
+    this.bloom = new UnrealBloomPass(new T.Vector2(64, 64), 0.16, 0.25, 1.42);
     this.bloom.materialHighPassFilter.fragmentShader = highlights;
     this.bloom.highPassUniforms.smoothWidth.value = 0.48;
-    this.bloomScale = ultra ? 1 : 0.62;
     composer.addPass(this.bloom);
     this.film = new ShaderPass(
       new T.ShaderMaterial({
@@ -206,7 +205,7 @@ export class Cinema {
 
   resize(width, height) {
     this.composer.setSize(width, height);
-    this.bloom.setSize(Math.max(32, width * this.bloomScale), Math.max(32, height * this.bloomScale));
+    if (width < 32 || height < 32) this.bloom.setSize(Math.max(32, width), Math.max(32, height));
     this.film.uniforms.pixel.value.set(1 / width, 1 / height);
   }
 

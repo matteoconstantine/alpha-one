@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match, WEAPONS, ARMOR_PRICE, DIFFICULTIES, dispersion, SPRINT_SPEED } from '../src/sim.js';
-import { eyeHeight } from '../src/spatial.js';
+import { eyeHeight, route, walkable } from '../src/spatial.js';
 import { maps } from '../src/maps.js';
 
 const dt = 1 / 60;
@@ -312,7 +312,7 @@ test('Specialists split up on a report, but the report never tracks a moving pla
   assert.equal(ally.memory.x, 20);
 });
 
-test('the rescue squad can finish an escort with captors still alive', () => {
+test('the rescue squad can finish an escort with hostiles still alive', () => {
   const m = new Match(maps[1], 0, seed(1103));
   m.skipBuy();
   for (let frame = 0; frame < 105 * 60 && m.phase === 'live'; frame++) m.step(dt);
@@ -322,21 +322,46 @@ test('the rescue squad can finish an escort with captors still alive', () => {
   assert.ok(m.agents.some((a) => a.team === 1 && a.alive));
 });
 
-test('complete unassisted matches on every map and difficulty without stalling', () => {
-  for (const map of maps)
-    for (const difficulty of [0, 1, 2]) {
-      const m = new Match(map, difficulty, seed(442 + difficulty));
-      const budget = 7 * (20 + 105 + 5) * 60;
-      for (let frame = 0; frame < budget && m.phase !== 'over'; frame++) {
-        m.step(dt, { forward: 1, fire: true, use: true });
-        if (frame % 60 === 0)
-          for (const a of [...m.agents, m.hostage]) {
-            assert.ok(a.x >= 0 && a.z >= 0 && a.x <= map.width && a.z <= map.depth);
-            assert.ok(a.hp >= 0 && a.hp <= 100);
-          }
+test('both spawns, the two entrances, and all objective areas are connected on each map', () => {
+  for (const map of maps) {
+    const m = new Match(map);
+    const room = map.ceilings[0];
+    const front = room.z + room.d / 2;
+    const entry = { x: room.x, z: front + 1 };
+    const side = { x: room.x + map.shop.side * (room.w / 2 + 1), z: front - 0.34 - map.shop.opening / 2 };
+    for (const goal of [...map.sites, map.hostage, map.exit, room, entry, side]) {
+      assert.ok(walkable(map, goal), `${map.name}: ${JSON.stringify(goal)}`);
+      for (const from of [...map.spawn, ...map.enemySpawn]) {
+        assert.ok(walkable(map, from));
+        assert.ok(route(map, m.graph, from, goal).length > 0);
       }
-      assert.equal(m.phase, 'over', `${map.name}: ${difficulty}`);
-      assert.equal(m.score[m.winner], 4);
-      assert.equal(m.score[0] + m.score[1], m.round);
     }
+    assert.equal(route(map, m.graph, entry, room).length, 1);
+    assert.equal(route(map, m.graph, side, room).length, 1);
+  }
 });
+
+for (const options of [
+  { mode: 'rescue' },
+  { mode: 'defusal', role: 'defend' },
+  { mode: 'defusal', role: 'attack' },
+]) {
+  test(`complete ${options.role || options.mode} matches on every map and difficulty without stalling`, () => {
+    for (const map of maps)
+      for (const difficulty of [0, 1, 2]) {
+        const m = new Match(map, difficulty, seed(442 + difficulty), options);
+        const budget = 7 * (20 + 105 + 40 + 5) * 60;
+        for (let frame = 0; frame < budget && m.phase !== 'over'; frame++) {
+          m.step(dt, { forward: 1, fire: true, use: true });
+          if (frame % 60 === 0)
+            for (const a of m.bodies) {
+              assert.ok(a.x >= 0 && a.z >= 0 && a.x <= map.width && a.z <= map.depth);
+              assert.ok(a.hp >= 0 && a.hp <= 100);
+            }
+        }
+        assert.equal(m.phase, 'over', `${map.name}: ${difficulty}`);
+        assert.equal(m.score[m.winner], 4);
+        assert.equal(m.score[0] + m.score[1], m.round);
+      }
+  });
+}
