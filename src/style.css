@@ -43,6 +43,8 @@ button {
   text-transform: uppercase;
   letter-spacing: 0.055em;
   font: 700 18px var(--display);
+}
+button:hover {
   transition:
     background 0.16s,
     border-color 0.16s,
@@ -454,10 +456,9 @@ button.deploy {
 .deploy::after {
   content: '';
   position: absolute;
-  inset: 0 -8% 0 auto;
-  width: 28%;
-  transform: skew(-24deg);
-  background: repeating-linear-gradient(90deg, #69380024 0 2px, transparent 2px 7px);
+  inset: 0 0 0 auto;
+  width: 24%;
+  background: repeating-linear-gradient(114deg, #69380024 0 2px, transparent 2px 7px);
   mask-image: linear-gradient(90deg, transparent, black);
 }
 
@@ -671,7 +672,7 @@ progress::-webkit-progress-value {
     box-shadow: inset 22vw 0 28vw #080e12b8;
   }
 }
-@media (max-height: 695px) and (min-width: 560px) {
+@media (max-height: 695px) and (min-width: 500px) {
   #lobby {
     --header: 10.5svh;
     --gutter: 4.5vw;
@@ -695,7 +696,7 @@ progress::-webkit-progress-value {
     padding-block: 1svh;
   }
   h1 {
-    font-size: 9.25svh;
+    font-size: 9svh;
     margin: 0.13em 0 0.24em;
   }
   .eyebrow {
@@ -703,10 +704,10 @@ progress::-webkit-progress-value {
   }
   #play .label {
     font-size: clamp(12px, 2.7svh, 16px);
-    margin: 2.2svh 0 1.2svh;
+    margin: 1.9svh 0 1.1svh;
   }
   #maps button {
-    height: 18svh;
+    height: 16.5svh;
     padding: 1.5svh;
     gap: 1px;
   }
@@ -744,7 +745,7 @@ progress::-webkit-progress-value {
   }
   button.deploy {
     font-size: clamp(17px, 3.95svh, 24px);
-    margin-top: 3svh;
+    margin-top: 2.5svh;
     min-height: 9svh;
   }
   footer {
@@ -767,7 +768,7 @@ progress::-webkit-progress-value {
     max-width: 60vw;
   }
 }
-@media (max-width: 559px), (max-width: 838px) and (orientation: portrait) {
+@media (max-width: 499px), (max-width: 838px) and (orientation: portrait) {
   #lobby {
     --gutter: 5vw;
     --header: 62px;
@@ -775,8 +776,8 @@ progress::-webkit-progress-value {
   .art {
     inset: var(--header) 0 0;
     background:
-      linear-gradient(0deg, #090f12 36%, #091013d1 53%, transparent 88%),
-      url('/art/riverside.webp') 70% top/auto 66% no-repeat;
+      linear-gradient(0deg, #090f12 46%, #091013d1 58%, transparent 84%),
+      url('/art/riverside.webp') 58% top/auto 55% no-repeat;
     box-shadow: inset 34vw 0 18vw -12vw #060d12ab;
   }
   .brand {
