@@ -1,14 +1,19 @@
 import * as THREE from 'three';
-import { EXIT_RADIUS } from './sim.js';
+import { EXIT_RADIUS, SITE_RADIUS } from './sim.js';
 import { skies, lightSite } from './lighting.js';
 import { loadSurfaces, siteMaterial, wetGround } from './surfaces.js';
 import { dressSite } from './scenery.js';
+import { facades, shop } from './buildings.js';
 
 const tau = Math.PI * 2;
 const steel = 0x39464a,
   trim = 0xadb4b0,
-  yellow = 0xffb933,
+  yellow = 0xd79a37,
   ink = 0x17252a;
+
+function random(seed) {
+  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+}
 
 function canvas(w, h = w) {
   const el = document.createElement('canvas');
@@ -40,12 +45,44 @@ function noise(ctx, size, amount, rand) {
   ctx.globalAlpha = 1;
 }
 
-function ground(scene, map, t, rand, aniso, surfaces) {
+// Wear away just the paint, not the paving beneath it. Use a separate stream
+// so switching objectives never changes the site, its puddles or its skyline.
+function marking(ctx, { x, z, id }, radius) {
+  const stamp = canvas(384);
+  const rand = random(8421);
+  const pigment = id ? '#bf4e26' : '#276451';
+  stamp.translate(192, 192);
+  stamp.beginPath();
+  stamp.arc(0, 0, 180, 0, tau);
+  stamp.lineWidth = 18;
+  stamp.strokeStyle = pigment;
+  stamp.stroke();
+  stamp.strokeStyle = '#fff3cd';
+  stamp.lineWidth = 8;
+  stamp.stroke();
+  stamp.font = `900 ${id ? 265 : 58}px sans-serif`;
+  stamp.textAlign = 'center';
+  const text = id || 'EXTRACT';
+  const y = id ? 95 : 21;
+  stamp.lineWidth = id ? 15 : 10;
+  stamp.strokeText(text, 0, y, 290);
+  stamp.fillStyle = pigment;
+  stamp.fillText(text, 0, y, 290);
+  stamp.globalCompositeOperation = 'destination-out';
+  stamp.fillRect(-150, -4, 300, id ? 7 : 3);
+  if (id) stamp.fillRect(-3, -115, 6, 230);
+  for (let i = 0; i < 3500; i++)
+    stamp.fillRect(rand() * 384 - 192, rand() * 384 - 192, 1 + rand() ** 3 * 7, 1 + rand() * 2);
+  const r = (radius * 192) / 180;
+  ctx.drawImage(stamp.canvas, x - r, z - r, r * 2, r * 2);
+}
+
+function ground(scene, map, t, rand, aniso, surfaces, mode) {
   const { width: w, depth: d, exit } = map;
   const paving = map.id === 'sunfall';
   const ctx = canvas(2048);
   ctx.scale(2048 / w, 2048 / d);
-  ctx.fillStyle = paving ? '#d5c6ab' : '#92969a';
+  ctx.fillStyle = paving ? '#d7c7ad' : '#95938e';
   ctx.fillRect(0, 0, w, d);
   const dx = paving ? 1.2 : 5,
     dz = paving ? 0.65 : 5;
@@ -61,12 +98,28 @@ function ground(scene, map, t, rand, aniso, surfaces) {
       ctx.strokeRect(x + 0.027, z + 0.027, dx - 0.054, dz - 0.054);
     }
   }
-  if (!paving) {
+  if (paving) {
+    // Inlaid border leads out of the fruit market into the fountain court.
+    for (const x of [19.65, 25.85]) {
+      for (let z = 24; z < 45.5; z += 0.3) {
+        ctx.fillStyle = '#ac7553a8';
+        ctx.fillRect(x, z, 0.29, 0.29);
+        ctx.fillStyle = '#3a636577';
+        ctx.fillRect(x + 0.064, z + 0.064, 0.16, 0.16);
+      }
+    }
+  } else {
     for (const b of map.blocks) {
-      if (b.kind === 'crate') continue;
-      ctx.strokeStyle = '#f1bd58c9';
-      ctx.lineWidth = 0.12;
-      ctx.strokeRect(b.x - b.w / 2 - 0.36, b.z - b.d / 2 - 0.36, b.w + 0.72, b.d + 0.72);
+      if (b.kind !== 'freight') continue;
+      // The lifting crew lines a container up with four painted corners.
+      ctx.fillStyle = '#eab958bb';
+      for (const u of [-1, 1])
+        for (const v of [-1, 1]) {
+          const x = b.x + u * (b.w / 2 + 0.36),
+            z = b.z + v * (b.d / 2 + 0.36);
+          ctx.fillRect(x, z, -u * 0.89, -v * 0.12);
+          ctx.fillRect(x, z, -u * 0.12, -v * 0.89);
+        }
     }
     for (let i = 0; i < 32; i++) {
       ctx.save();
@@ -79,9 +132,16 @@ function ground(scene, map, t, rand, aniso, surfaces) {
         }
       ctx.restore();
     }
-    for (let z = 0; z < d; z += 2.4) {
-      ctx.fillStyle = '#fff6d57d';
-      ctx.fillRect(w / 2 - 0.06, z, 0.12, 1.15);
+    const port = map.id === 'port-ember';
+    const crossing = port ? 42 : 38;
+    for (let i = 0; i < 10; i++) {
+      ctx.fillStyle = `rgba(247,222,167,${0.4 + rand() * 0.25})`;
+      ctx.fillRect((port ? 18 : 15) + i * 1.1, crossing, 0.57, 1.8);
+    }
+    for (const x of port ? [21.7, 25.4] : [18.5, 24]) {
+      ctx.fillStyle = '#f0cc82a6';
+      ctx.fillRect(x, crossing + 2.3, 0.12, 47.75 - crossing);
+      ctx.fillRect(x, crossing - 3, 0.12, 2.5);
     }
     for (let z = 6; z < d; z += 12) {
       for (const x of [2, w - 3]) {
@@ -92,6 +152,16 @@ function ground(scene, map, t, rand, aniso, surfaces) {
       }
     }
   }
+  for (const { x, z, w, d } of map.ceilings) {
+    ctx.fillStyle = paving ? '#b88c70' : '#777570';
+    ctx.fillRect(x - w / 2, z - d / 2, w, d);
+    const step = paving ? 0.44 : 0.75;
+    ctx.lineWidth = 0.019;
+    ctx.strokeStyle = '#211d1470';
+    for (let a = 0; a < w; a += step)
+      for (let b = 0; b < d; b += step)
+        ctx.strokeRect(x - w / 2 + a, z - d / 2 + b, Math.min(step, w - a), Math.min(step, d - b));
+  }
   // Bake contact darkness and dirt along the entire playable footprint.
   for (const b of map.blocks) {
     for (let i = 1; i < 15; i++) {
@@ -99,25 +169,18 @@ function ground(scene, map, t, rand, aniso, surfaces) {
       ctx.fillStyle = 'rgba(30,19,13,.062)';
       ctx.fillRect(b.x - b.w / 2 - s, b.z - b.d / 2 - s, b.w + 2 * s, b.d + 2 * s);
     }
+    for (let i = 0; i < 75; i++) {
+      const x = b.x + (rand() - 0.5) * (b.w + 1.6);
+      const z = b.z + Math.sign(rand() - 0.5) * (b.d / 2 + rand() ** 2 * 0.88);
+      ctx.fillStyle = i % 3 ? '#67432b91' : '#dec577ba';
+      ctx.beginPath();
+      ctx.ellipse(x, z, 0.019 + rand() * 0.06, 0.018, rand() * tau, 0, tau);
+      ctx.fill();
+    }
   }
-  ctx.translate(exit.x, exit.z);
-  ctx.beginPath();
-  ctx.arc(0, 0, EXIT_RADIUS, 0, tau);
-  ctx.fillStyle = '#12cec541';
-  ctx.fill();
-  ctx.strokeStyle = '#42f3df';
-  ctx.lineWidth = 0.15;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(0, 0, EXIT_RADIUS - 0.23, 0, tau);
-  ctx.lineWidth = 0.07;
-  ctx.setLineDash([0.35, 0.19]);
-  ctx.stroke();
-  ctx.fillStyle = '#eafffa';
-  ctx.textAlign = 'center';
-  ctx.font = 'bold 48px sans-serif';
-  ctx.scale(0.016, 0.016);
-  ctx.fillText('EXTRACT', 0, 16);
+  if (mode === 'defusal') {
+    for (const site of map.sites) marking(ctx, site, SITE_RADIUS);
+  } else marking(ctx, exit, EXIT_RADIUS);
   ctx.resetTransform();
   ctx.globalCompositeOperation = 'overlay';
   noise(ctx, 17, 0.18, rand);
@@ -139,6 +202,9 @@ function ground(scene, map, t, rand, aniso, surfaces) {
   ]) {
     noise(pools, size, strength, rand);
   }
+  pools.scale(1024 / w, 1024 / d);
+  pools.fillStyle = '#222';
+  for (const room of map.ceilings) pools.fillRect(room.x - room.w / 2, room.z - room.d / 2, room.w, room.d);
   const mask = texture(pools, 1);
   mask.colorSpace = THREE.NoColorSpace;
   return wetGround(scene, map, paving ? surfaces.yard : surfaces.asphalt, texture(ctx, aniso), mask, t.wet);
@@ -156,7 +222,8 @@ function geometry(scene, rand, aniso, surfaces) {
     color = new THREE.Color();
   const atlas = canvas(1536, 3072);
   atlas.scale(0.75, 0.75);
-  const signs = new Map();
+  const decals = new Map();
+  const columns = [0, 0, 0, 0];
   function batch(type) {
     if (!batches.has(type)) batches.set(type, { xyz: [], uv: [], rgb: [], index: [] });
     return batches.get(type);
@@ -212,25 +279,43 @@ function geometry(scene, rand, aniso, surfaces) {
     batchData.uv.push(u, v, s, v, s, t, u, t);
     batchData.index.push(i, i + 1, i + 2, i, i + 2, i + 3);
   }
-  function sign(points, text, bg, fg, glow = false) {
-    const key = `${bg}/${fg}/${text}`;
-    if (!signs.has(key)) {
-      const x = (signs.size % 4) * 512,
-        y = Math.floor(signs.size / 4) * 128;
-      if (bg) {
-        atlas.fillStyle = bg;
-        atlas.fillRect(x, y, 512, 128);
-        atlas.strokeStyle = fg;
-        atlas.lineWidth = 4;
-        atlas.strokeRect(x + 11, y + 11, 490, 106);
-      }
-      atlas.fillStyle = fg;
-      atlas.font = bg ? '900 92px sans-serif' : 'italic 900 116px sans-serif';
-      atlas.textAlign = 'center';
-      atlas.fillText(text, x + 256, y + 97, 457);
-      signs.set(key, [(x + 4) / 2048, 1 - (y + 124) / 4096, (x + 508) / 2048, 1 - (y + 4) / 4096]);
+  // Enamel signs, brick faces, timetables and menus share one cutout atlas.
+  // Pack taller pieces in the shortest column without adding new materials.
+  function stamp(points, key, rows, paint) {
+    if (!decals.has(key)) {
+      const col = columns.indexOf(Math.min(...columns));
+      const x = col * 512,
+        y = columns[col],
+        height = 128 * rows;
+      columns[col] += height;
+      if (columns[col] > 4096) throw new Error(`Site decal atlas full: ${key}`);
+      atlas.save();
+      atlas.translate(x, y);
+      atlas.beginPath();
+      atlas.rect(0, 0, 512, height);
+      atlas.clip();
+      paint(atlas);
+      atlas.restore();
+      decals.set(key, [(x + 4) / 2048, 1 - (y + height - 4) / 4096, (x + 508) / 2048, 1 - (y + 4) / 4096]);
     }
-    quad(...points, 0xffffff, glow ? 'display' : 'label', signs.get(key));
+    quad(...points, 0xffffff, 'label', decals.get(key));
+  }
+  function sign(points, text, bg, fg) {
+    stamp(points, `${bg}/${fg}/${text}`, 1, (ctx) => {
+      if (bg) {
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 512, 128);
+        ctx.strokeStyle = fg;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(12, 12, 488, 104);
+      }
+      ctx.fillStyle = fg;
+      ctx.font = bg ? 'bold 85px sans-serif' : '900 112px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, 256, bg ? 94 : 104, 456);
+      ctx.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 320; i++) ctx.fillRect(rand() * 512, rand() * 128, 1 + rand() * 5, 1.6);
+    });
   }
   function instance(type, shape, tint, x, y, z, w, h, d, rotation) {
     const key = `${type}/${shape}`;
@@ -246,7 +331,7 @@ function geometry(scene, rand, aniso, surfaces) {
     if (type === 'distant') mesh.renderOrder = 5;
     if (type === 'pine') mesh.renderOrder = 6;
     if (type === 'sheet' || type === 'stucco') mesh.renderOrder = -1;
-    mesh.receiveShadow = !['light', 'neon', 'display', 'distant', 'pine'].includes(type);
+    mesh.receiveShadow = !['light', 'distant', 'pine'].includes(type);
     mesh.castShadow = mesh.receiveShadow && !['label', 'pine', 'glass'].includes(type);
     mesh.matrixAutoUpdate = false;
     scene.add(mesh);
@@ -295,34 +380,7 @@ function geometry(scene, rand, aniso, surfaces) {
     cube.dispose();
     for (const shape of shapes.values()) shape.dispose();
   }
-  return { box, rod, quad, sign, instance, finish, rand };
-}
-
-// Local facade space: +u is right when looking at a wall, +v points outwards.
-function facades(g, { x, z, w, d }, draw) {
-  for (const [nx, nz] of [
-    [0, 1],
-    [1, 0],
-    [0, -1],
-    [-1, 0],
-  ]) {
-    const length = nx ? d : w;
-    const point = (u, y, v = 0) => [x + nx * (w / 2 + v) + nz * u, y, z + nz * (d / 2 + v) - nx * u];
-    const part = (u, y, v, a, b, c, t, type) => g.box(...point(u, y, v), nx ? c : a, b, nx ? a : c, t, type);
-    function label(u, y, v, width, text, bg = '#233c47', fg = '#f4edcb', glow = false) {
-      const h = width / 8,
-        l = u - width / 2,
-        r = u + width / 2;
-      g.sign(
-        [point(l, y - h, v), point(r, y - h, v), point(r, y + h, v), point(l, y + h, v)],
-        text,
-        bg,
-        fg,
-        glow,
-      );
-    }
-    draw(length, part, point, label, nz);
-  }
+  return { box, rod, quad, sign, stamp, instance, finish, rand };
 }
 
 function cover(g, b) {
@@ -330,7 +388,7 @@ function cover(g, b) {
   if (kind === 'crate') {
     for (let y = 0; y < h; y += 1.42) {
       g.box(x, y + 0.71, z, w, 1.38, d, 0x996438, 'wood');
-      facades(g, b, (l, part, p) => {
+      facades(g, b, ({ length: l, part, p }) => {
         for (let k = -3; k <= 3; k++)
           part(k * 0.25, y + 0.71, 0.008, 0.24, 1.23, 0.02, g.rand() < 0.5 ? 0xbe9158 : 0xcda163, 'wood');
         for (const k of [-1, 1]) {
@@ -348,7 +406,7 @@ function cover(g, b) {
     // Sloping precast shoulders, lifting slots and painted warning chevrons.
     g.box(x, h / 2, z, w, h, d * 0.62, 0xc7c4b8, 'stone');
     g.box(x, 0.11, z, w, 0.22, d, 0x898b86, 'concrete');
-    facades(g, b, (l, part, p, _, nz) => {
+    facades(g, b, ({ length: l, part, p, nz }) => {
       if (!nz) {
         for (const sign of [-1, 1])
           g.quad(
@@ -389,14 +447,14 @@ function cover(g, b) {
 function freight(g, b) {
   const { x, z, w, d, h } = b;
   const tones = [0xa44228, 0xb04824, 0x275961, 0xc6843b, 0x345980, 0xbab8a6];
-  const fleet = ['◢  TIDE', 'MERIDIAN', 'NORD  / /', '◈  DELTA', 'ARCTIC', 'W   /   E'];
+  const fleet = ['TIDE LINE', 'MERIDIAN', 'NORD CARGO', 'DELTA', 'ARCTIC', 'Westport'];
   for (let y = 0; y < h - 0.1; y += 2.6) {
     const company = Math.floor(g.rand() * tones.length);
     const paint = tones[company];
     const stencil = company === 5 ? '#203847' : '#e3dcca';
     const serial = `XU ${Math.round(50130 + x * 71 + z * 13 + y * 9)}`;
     g.box(x, y + 1.3, z, w, 2.57, d, paint, 'sheet');
-    facades(g, b, (l, part, p, label) => {
+    facades(g, b, ({ length: l, part, p, label }) => {
       for (const k of [-1, 1]) {
         part(0, y + 1.3 + k * 1.2, 0.01, l, 0.14, 0.11, paint);
         part(k * (l / 2 - 0.08), y + 1.3, 0.025, 0.15, 2.56, 0.11, paint);
@@ -442,7 +500,7 @@ function freight(g, b) {
   }
 }
 
-function plant(g, b, port, num) {
+function plant(g, b, port) {
   const { x, z, w, d, h } = b;
   const accent = port ? 0x9c3720 : 0xe47726;
   const paint = g.rand() < 0.45 ? 0x597679 : 0x839196;
@@ -455,7 +513,7 @@ function plant(g, b, port, num) {
     g.rod([x + 1, h, z + k], [x + 1, h + 2.4, z + k], 0.36, steel);
     g.rod([x + 1, h + 2.28, z + k], [x + 1, h + 2.51, z + k], 0.47, trim);
   }
-  facades(g, b, (l, part, p, label, nz) => {
+  facades(g, b, ({ length: l, part, p, label, nz }) => {
     const len = nz ? 3.5 : 1.36;
     const center = -l * 0.18;
     part(center, 1.62, 0.05, len + 0.25, 3.24, 0.12, ink);
@@ -470,16 +528,7 @@ function plant(g, b, port, num) {
     part(center, 3.33, 0.18, 1.1, 0.09, 0.25, 0xffedbe, 'light');
     const panel = Math.min(2.6, l * 0.38);
     part(l * 0.29, 2.63, 0.055, panel + 0.09, panel / 4 + 0.1, 0.1, ink);
-    label(
-      l * 0.29,
-      2.63,
-      0.11,
-      panel,
-      port ? 'BAY  0' + num : 'HYDRO  ' + num,
-      '#0e1b24',
-      port ? '#ffac63' : '#66eaff',
-      true,
-    );
+    label(l * 0.29, 2.63, 0.11, panel, b.name, port ? '#792f1e' : '#21463d', '#f3ebce');
     // Fluted utility cabinet, shielded service conduits and status lights.
     const service = l * 0.3;
     part(service, 1.14, 0.08, 0.84, 1.16, 0.16, 0x97a1a1);
@@ -488,7 +537,7 @@ function plant(g, b, port, num) {
     for (const offset of [-0.19, -0.12, 0.25]) {
       g.rod(p(service + offset, 0.04, 0.08), p(service + offset, 0.6, 0.08), 0.028, steel);
     }
-    part(service - 0.13, 1.46, 0.2, 0.22, 0.047, 0.02, 0x27cdd3, 'neon');
+    part(service - 0.13, 1.46, 0.2, 0.22, 0.047, 0.02, 0xc69b54);
     for (let i = -l / 2 + 0.79; i < l / 2 - 0.6; i += 1.05) {
       part(i, h - 1.22, 0.045, 1.06, 1.04, 0.08, ink);
       const lit = g.rand() < 0.13;
@@ -552,8 +601,8 @@ function palm(g, x, y, z, h) {
 
 function villa(g, b, num) {
   const { x, z, w, d, h } = b;
-  const shutter = [0x278477, 0x2496a2, 0x356890, 0x248baf, 0xa7452e][num % 5];
-  const storefronts = ['FARO', 'SOL MAR', 'CAFÉ', 'VISTA', 'MAREA', 'PLAZA', 'AZUL', 'MERCADO'];
+  const shutter = [0x36675e, 0x54726f, 0x53677a, 0x37637a, 0x9c4e39][num % 5];
+  const storefronts = ['FARO', 'SOL MAR', 'CAFÉ', 'VISTA', 'MAREA', 'PLAZA', 'AZUL', 'PANADERÍA'];
   g.box(x, h / 2, z, w, h, d, [0xfff4d8, 0xf4dfbe, 0xffce83][num % 3], 'stucco');
   g.box(x, 0.32, z, w + 0.085, 0.64, d + 0.085, shutter, 'stucco');
   g.box(x, h, z, w + 0.42, 0.2, d + 0.42, 0xfff4df, 'stucco');
@@ -573,7 +622,7 @@ function villa(g, b, num) {
       g.rod([u, h + 0.14, e], [u, h + 1, z], 0.074, 0xda753f, 0.074, 5, 'stucco');
   }
   g.rod([a, h + 1, z], [c, h + 1, z], 0.15, 0xba512a, 0.15, 8, 'stucco');
-  facades(g, b, (l, part, p, label, nz) => {
+  facades(g, b, ({ length: l, part, p, label, nz }) => {
     part(0, 1.47, 0.045, 1.86, 2.95, 0.09, 0xfff6db, 'stucco');
     part(0, 1.4, 0.099, 1.54, 2.8, 0.04, shutter, 'wood');
     for (const u of [-0.36, 0.36]) {
@@ -582,7 +631,7 @@ function villa(g, b, num) {
       for (const yy of [1.65, 2.13]) part(u, yy, 0.165, 0.59, 0.042, 0.04, trim);
     }
     if (nz) {
-      label(0, 3.57, 0.12, 2.35, storefronts[num % storefronts.length], '#0b3039', '#ffefcd', true);
+      label(0, 3.57, 0.12, 2.35, storefronts[num % storefronts.length], '#243c37', '#ffefcd');
       for (let i = -5; i <= 5; i++) {
         const tint = i % 2 ? 0xf9edd8 : shutter;
         g.quad(
@@ -608,6 +657,12 @@ function villa(g, b, num) {
     function windowAt(u, y) {
       part(u, y, 0.04, 1.38, 1.7, 0.1, 0xfffaeb, 'stucco');
       part(u, y, 0.11, 1.15, 1.48, 0.055, 0x284654, 'glass');
+      // Partly drawn linen blinds break up the rows of dark, identical panes.
+      const drop = 0.22 + 0.39 * Math.sin(num * 3.7 + u * 5.8 + y + nz);
+      if (drop > 0.06) {
+        part(u, y + 0.73 - drop / 2, 0.14, 1.1, drop, 0.006, 0xd3bc95, 'stucco');
+        part(u, y + 0.73 - drop, 0.14, 1.1, 0.03, 0.012, 0x886950, 'wood');
+      }
       part(u, y, 0.145, 0.063, 1.5, 0.03, 0xf4e8d9, 'wood');
       part(u, y + 0.28, 0.145, 1.17, 0.048, 0.031, 0xf4e8d9, 'wood');
       part(u, y - 0.87, 0.1, 1.67, 0.14, 0.32, 0xf9e6cb, 'stucco');
@@ -625,6 +680,14 @@ function villa(g, b, num) {
         part(0, 4.04, 0.45, l * 0.7, 0.18, 0.98, 0xfff5db, 'stucco');
         part(0, 4.92, 0.92, l * 0.7, 0.062, 0.062, ink);
         for (let u = -l * 0.35; u <= l * 0.35; u += 0.21) part(u, 4.5, 0.92, 0.032, 0.83, 0.032, ink);
+        if (num % 3 !== 1) {
+          // Beach towels hang over the shaded side of a few balcony rails.
+          const u = (num === 3 ? -nz : nz) * 0.15 * l;
+          const tint = num % 2 ? 0xbd5747 : 0x307e8d;
+          part(u, 4.95, 0.92, 0.85, 0.05, 0.15, tint, 'stucco');
+          part(u, 4.55, 0.985, 0.85, 0.82, 0.024, tint, 'stucco');
+          for (const y of [4.23, 4.31, 4.85]) part(u, y, 1, 0.85, 0.044, 0.012, 0xfbdeab, 'stucco');
+        }
       }
     }
   });
@@ -699,12 +762,46 @@ function garden(g, { x, z, w, d, h }) {
   }
 }
 
+// Set a tiled basin into the central square without raising the original
+// sightline. Four small streams arc back into the reflective water.
+function fountain(g, b) {
+  const { x, z, w, d, h } = b;
+  g.box(x, h / 2 - 0.1, z, w, h - 0.2, d, 0xd6b792, 'stone');
+  g.box(x, h - 0.16, z, w - 0.3, 0.12, d - 0.3, 0x40777a, 'glass');
+  facades(g, b, ({ part, p, length }) => {
+    part(0, h - 0.1, -0.14, length, 0.2, 0.28, 0xf2d7b5, 'stone');
+    part(0, 0.46, 0.012, length, 0.35, 0.028, 0x345f6f, 'stucco');
+    for (let u = -length / 2 + 0.15; u < length / 2; u += 0.31) {
+      g.quad(
+        p(u, 0.33, 0.032),
+        p(u + 0.135, 0.46, 0.032),
+        p(u, 0.59, 0.032),
+        p(u - 0.135, 0.46, 0.032),
+        0xffe5ba,
+        'stucco',
+      );
+    }
+    const jet = (t) => p(0, h - 0.03 + Math.sin(t * Math.PI) * 0.45 - t * 0.08, -0.2 - t * 1.25);
+    for (let i = 0; i < 12; i++) g.rod(jet(i / 12), jet((i + 1) / 12), 0.021, 0xbddfe6, 0.02, 5, 'glass');
+    for (let i = -4; i <= 4; i++)
+      g.instance(
+        'glass',
+        'sphere',
+        0xbce2e2,
+        ...p(i * 0.036, 0.91 + g.rand() * 0.06, -1.46 + g.rand() * 0.14),
+        0.055,
+        0.07,
+        0.05,
+      );
+  });
+}
+
 function perimeter(g, { width: w, depth: d, id }) {
   const coast = id === 'sunfall',
     pine = id === 'blackridge';
   const edge = { x: w / 2, z: d / 2, w, d };
   g.box(w / 2, -1, d / 2, 230, 0.5, 230, pine ? 0x40553d : 0x237995, 'distant');
-  facades(g, edge, (l, part, p, label, nz) => {
+  facades(g, edge, ({ length: l, part, p, nz }) => {
     const high = pine || nz;
     const h = high ? (coast ? 2.3 : 2.7) : 1.05;
     part(0, h / 2, 0.28, l + 0.55, h, 0.56, coast ? 0xffedce : 0x8d9292, coast ? 'stucco' : 'concrete');
@@ -806,8 +903,7 @@ function hydro(g) {
     ],
     'INTAKE  02',
     '#182228',
-    '#ff8533',
-    true,
+    '#f5dbac',
   );
   for (const z of [28, 29.2]) {
     g.rod([-1, 5, z], [24, 5, z], 0.47, pipe, 0.47, 16);
@@ -857,24 +953,23 @@ function crane(g, x, z, s) {
   g.box(...p(4, 14.23), 2.1, 1, 2.6, ink);
 }
 
-export async function buildWorld(scene, map, renderer, hands, hdr) {
-  let seed = 23047;
-  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+export async function buildWorld(scene, map, renderer, hands, hdr, mode = 'rescue') {
+  const rand = random(23047);
   const t = skies[map.id];
   const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const surfaces = await loadSurfaces(map, t.clouds, aniso);
   const lights = lightSite(renderer, scene, hands, map, surfaces.panorama, hdr);
-  const resizeWater = ground(scene, map, t, rand, aniso, surfaces);
+  const resizeWater = ground(scene, map, t, rand, aniso, surfaces, mode);
   const g = geometry(scene, rand, aniso, surfaces);
   const port = map.id === 'port-ember';
-  let num = 0;
+  let villaNumber = 0;
   for (const b of map.blocks) {
     switch (b.kind) {
       case 'plant':
-        plant(g, b, port, ++num);
+        plant(g, b, port);
         break;
       case 'villa':
-        villa(g, b, ++num);
+        villa(g, b, ++villaNumber);
         break;
       case 'freight':
         freight(g, b);
@@ -882,6 +977,12 @@ export async function buildWorld(scene, map, renderer, hands, hdr) {
       case 'garden':
         garden(g, b);
         break;
+      case 'fountain':
+        fountain(g, b);
+        break;
+      case 'wall':
+      case 'counter':
+        break; // shop() below builds the whole corner from these footprints
       case 'tank':
         hydro(g);
         break;
@@ -889,6 +990,11 @@ export async function buildWorld(scene, map, renderer, hands, hdr) {
         cover(g, b);
     }
   }
+  shop(g, map);
+  const room = map.ceilings[0];
+  const overhead = new THREE.PointLight(0xffe7c0, 7.5, 4.5);
+  overhead.position.set(room.x, room.y - 0.32, room.z);
+  scene.add(overhead);
   perimeter(g, map);
   if (port) {
     crane(g, 53, 14, -1);

@@ -2,16 +2,19 @@ const key = 'alpha-one-v1';
 const defaults = {
   map: 0,
   difficulty: 1,
+  mode: 'rescue',
+  role: 'defend',
   volume: 65,
   muted: false,
   sensitivity: 50,
-  quality: 1,
   rating: 0,
   wins: 0,
   matches: 0,
   kills: 0,
   deaths: 0,
   rescues: 0,
+  plants: 0,
+  defuses: 0,
   history: [],
 };
 
@@ -32,16 +35,40 @@ export function load(storage) {
   try {
     const data = JSON.parse((storage ?? localStorage).getItem(key));
     if (!data) return profile;
-    for (const name of ['map', 'difficulty', 'quality'])
-      if (validIndex(data[name])) profile[name] = data[name];
-    for (const name of ['rating', 'wins', 'matches', 'kills', 'deaths', 'rescues', 'volume', 'sensitivity']) {
+    for (const name of ['map', 'difficulty']) if (validIndex(data[name])) profile[name] = data[name];
+    if (data.mode === 'defusal') profile.mode = 'defusal';
+    if (data.role === 'attack') profile.role = 'attack';
+    for (const name of [
+      'rating',
+      'wins',
+      'matches',
+      'kills',
+      'deaths',
+      'rescues',
+      'plants',
+      'defuses',
+      'volume',
+      'sensitivity',
+    ]) {
       const value = data[name];
       if (Number.isSafeInteger(value) && value >= 0) profile[name] = value;
     }
     profile.volume = Math.min(100, profile.volume);
     profile.sensitivity = Math.max(1, Math.min(100, profile.sensitivity));
     profile.muted = data.muted === true;
-    if (Array.isArray(data.history)) profile.history = data.history.filter(validMatch).slice(0, 5);
+    // Saves before the mode selector only contained rescue matches.
+    if (Array.isArray(data.history))
+      profile.history = data.history
+        .filter(validMatch)
+        .slice(0, 5)
+        .map(({ map, score, difficulty, delta, mode, role }) => ({
+          map,
+          score,
+          difficulty,
+          delta,
+          mode: mode === 'defusal' ? mode : 'rescue',
+          role: mode === 'defusal' ? (role === 'attack' ? 'attack' : 'defend') : 'rescue',
+        }));
   } catch {
     /* Storage is optional in private browsing. */
   }
@@ -63,19 +90,25 @@ export function rank(rating) {
   return { name: ranks[level], level, next: ranks[level + 1], progress: rating - level * 100 };
 }
 
-export function record(profile, match, rescues) {
-  const { player, score, difficulty, winner } = match;
+export function record(profile, match) {
+  const { player, score, difficulty, winner, mode, role } = match;
   const won = winner === 0;
   const before = profile.rating;
   const outcome = won ? [16, 25, 36][difficulty] : [-18, -14, -10][difficulty];
-  const contribution = Math.min(10, player.kills + rescues * 4 + Math.floor(player.assists / 2));
+  const objectives = player.rescues + player.plants + player.defuses;
+  const contribution = Math.min(10, player.kills + objectives * 4 + Math.floor(player.assists / 2));
   profile.rating = Math.max(0, before + outcome + contribution);
   profile.matches++;
   if (won) profile.wins++;
-  profile.kills += player.kills;
-  profile.deaths += player.deaths;
-  profile.rescues += rescues;
-  const result = { map: profile.map, score: [...score], difficulty, delta: profile.rating - before };
+  for (const name of ['kills', 'deaths', 'rescues', 'plants', 'defuses']) profile[name] += player[name];
+  const result = {
+    map: profile.map,
+    mode,
+    role,
+    score: [...score],
+    difficulty,
+    delta: profile.rating - before,
+  };
   profile.history = [result, ...profile.history.slice(0, 4)];
   return result;
 }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Match, WEAPONS, ARMOR_PRICE, DIFFICULTIES } from '../src/sim.js';
+import { Match, WEAPONS, ARMOR_PRICE, DIFFICULTIES, dispersion, SPRINT_SPEED } from '../src/sim.js';
+import { eyeHeight, passable, route, walkable } from '../src/spatial.js';
 import { maps } from '../src/maps.js';
 
 const dt = 1 / 60;
@@ -32,31 +33,31 @@ function arena(blocks = [], difficulty = 1) {
 test('buy freezes play; purchases are validated and bots spend their own balances', () => {
   const m = arena();
   const p = m.player;
-  assert.equal(m.buy('atlas'), false);
+  assert.equal(m.buy('rifle'), false);
   assert.equal(m.buy('constructor'), false);
-  assert.equal(m.buy('vektor'), true);
-  assert.equal(m.buy('vektor'), false);
+  assert.equal(m.buy('smg'), true);
+  assert.equal(m.buy('smg'), false);
   assert.equal(p.money, ARMOR_PRICE);
   assert.equal(m.buy('armor'), true);
   for (const a of m.agents) {
     assert.equal(a.money, 0);
-    assert.equal(a.weapon, 'vektor');
+    assert.equal(a.weapon, 'smg');
     assert.equal(a.armor, 100);
   }
   advance(m, 1200, { forward: 1, fire: true, use: true });
   assert.equal(m.phase, 'live');
   assert.equal(p.z, 40);
-  assert.equal(p.ammo, WEAPONS.vektor.mag);
+  assert.equal(p.ammo, WEAPONS.smg.mag);
   assert.equal(m.hostage.leader, null);
-  assert.equal(m.buy('arc'), false);
+  assert.equal(m.buy('pistol'), false);
   m.step(dt, { fire: true });
-  assert.equal(p.ammo, WEAPONS.vektor.mag - 1);
+  assert.equal(p.ammo, WEAPONS.smg.mag - 1);
   m.step(dt, { reload: true });
-  advance(m, Math.round(WEAPONS.vektor.reload * 60) - 1, { fire: true });
+  advance(m, Math.round(WEAPONS.smg.reload * 60) - 1, { fire: true });
   assert.ok(p.reload > 0);
   m.step(dt);
-  assert.equal(p.ammo, WEAPONS.vektor.mag);
-  assert.equal(p.reserve, WEAPONS.vektor.reserve - 1);
+  assert.equal(p.ammo, WEAPONS.smg.mag);
+  assert.equal(p.reserve, WEAPONS.smg.reserve - 1);
 });
 
 test('yaw, diagonal speed, wall sliding and map limits', () => {
@@ -128,7 +129,7 @@ test('a civilian casualty ends the round and applies a penalty', () => {
 
 test('death drops escort, records assists, switches view and resets lost gear next round', () => {
   const m = arena();
-  m.buy('vektor');
+  m.buy('smg');
   m.skipBuy();
   m.step(dt, { use: true });
   const [p, one, two, , , enemy, helper] = m.agents;
@@ -150,9 +151,9 @@ test('death drops escort, records assists, switches view and resets lost gear ne
   assert.equal(m.round, 2);
   assert.equal(m.view, p);
   assert.equal(p.alive, true);
-  assert.equal(p.weapon, 'arc');
-  assert.equal(enemy.weapon, 'atlas');
-  assert.equal(two.weapon, 'vektor');
+  assert.equal(p.weapon, 'pistol');
+  assert.equal(enemy.weapon, 'rifle');
+  assert.equal(two.weapon, 'smg');
 });
 
 test('time and elimination decide first to four, including a seventh round; final state freezes', () => {
@@ -179,21 +180,84 @@ test('time and elimination decide first to four, including a seventh round; fina
   assert.equal(m.winner, 0);
 });
 
-test('hearing stores a snapshot, not a visible target; walking is quiet', () => {
+test('footsteps store a snapshot, not a visible target, even when crouched', () => {
   const m = arena([wall], 2);
   const enemy = m.agents[5];
   Object.assign(enemy, { x: 20, z: 34 });
   m.skipBuy();
-  m.step(dt, { forward: 1, walk: true });
-  assert.equal(enemy.memory, null);
-  m.step(dt, { forward: 1 });
+  m.step(dt, { forward: 1, crouch: true });
   const heard = m.player.z;
   assert.equal(enemy.memory.z, heard);
-  advance(m, 10, { forward: 1, walk: true });
+  advance(m, 10, { forward: 1, crouch: true });
   assert.notEqual(m.player.z, heard);
   assert.equal(enemy.memory.z, heard);
   assert.equal(enemy.target, null);
-  assert.equal(enemy.ammo, WEAPONS.vektor.mag);
+  assert.equal(enemy.ammo, WEAPONS.smg.mag);
+});
+
+test('sprint changes speed and buffers a click until ready; crouch and aim override it', () => {
+  const m = arena();
+  m.skipBuy();
+  const p = m.player;
+  advance(m, 60, { forward: 1, sprint: true });
+  assert.ok(p.sprint);
+  assert.ok(Math.abs(40 - p.z - SPRINT_SPEED) < 1e-5);
+  m.step(dt, { fire: true, sprint: true, forward: 1 });
+  assert.ok(!p.sprint && p.ready);
+  assert.equal(p.ammo, WEAPONS.pistol.mag);
+  advance(m, 20);
+  assert.equal(p.ammo, WEAPONS.pistol.mag - 1);
+  advance(m, 20, { forward: 1, sprint: true, aim: true });
+  assert.ok(!p.sprint && p.aim);
+  advance(m, 20, { forward: 1, sprint: true, crouch: true });
+  assert.ok(!p.sprint && !p.aim && p.crouch === 1);
+});
+
+test('crouch changes view, spread, hit volume and line of sight across low cover together', () => {
+  const m = arena([{ ...wall, h: 1.43 }]);
+  const p = m.player;
+  const enemy = m.agents[5];
+  Object.assign(enemy, { x: 20, z: 30 });
+  const standing = dispersion(p);
+  assert.ok(m.visible(enemy, p));
+  assert.equal(m.trace(enemy, Math.PI, 0).target, p);
+  for (let i = 0; i < 12; i++) m.control(dt, { crouch: true });
+  assert.ok(Math.abs(eyeHeight(p) - 1.03) < 1e-6);
+  assert.ok(dispersion(p) < standing);
+  assert.equal(m.visible(enemy, p), false);
+  assert.equal(m.trace(enemy, Math.PI, 0).target, null);
+  assert.equal(m.trace(p, 0, 0).y, eyeHeight(p));
+  m.map.blocks.length = 0;
+  assert.equal(m.trace(enemy, Math.PI, 0).target, null);
+  assert.equal(m.trace(enemy, Math.PI, -0.06).target, p);
+  m.map.ceilings = [{ x: p.x, z: p.z, w: 6, d: 6, y: 3 }];
+  assert.equal(m.trace(p, 0, Math.PI / 2).y, 3);
+});
+
+test('switching keeps independent ammo, cancels reload and retains both slots for survivors', () => {
+  const m = arena();
+  assert.ok(m.buy('smg'));
+  assert.ok(!m.buy('kit'));
+  m.skipBuy();
+  const p = m.player;
+  m.step(dt, { fire: true });
+  m.step(dt, { reload: true });
+  assert.ok(p.reload);
+  m.step(dt, { slot: 2 });
+  assert.equal(p.reload, 0);
+  assert.equal(p.weapon, 'pistol');
+  assert.equal(p.backup.ammo, WEAPONS.smg.mag - 1);
+  advance(m, 18);
+  m.step(dt, { fire: true });
+  m.step(dt, { slot: 1 });
+  assert.equal(p.ammo, WEAPONS.smg.mag - 1);
+  assert.equal(p.backup.ammo, WEAPONS.pistol.mag - 1);
+  m.step(dt, { slot: 2 });
+  m.timer = dt;
+  advance(m, 301);
+  assert.equal(p.weapon, 'smg');
+  assert.equal(p.ammo, WEAPONS.smg.mag);
+  assert.equal(p.backup.ammo, WEAPONS.pistol.mag);
 });
 
 test('difficulty changes perception and reaction without granting a view through walls', () => {
@@ -248,7 +312,7 @@ test('Specialists split up on a report, but the report never tracks a moving pla
   assert.equal(ally.memory.x, 20);
 });
 
-test('the rescue squad can finish an escort with captors still alive', () => {
+test('the rescue squad can finish an escort with hostiles still alive', () => {
   const m = new Match(maps[1], 0, seed(1103));
   m.skipBuy();
   for (let frame = 0; frame < 105 * 60 && m.phase === 'live'; frame++) m.step(dt);
@@ -258,21 +322,53 @@ test('the rescue squad can finish an escort with captors still alive', () => {
   assert.ok(m.agents.some((a) => a.team === 1 && a.alive));
 });
 
-test('complete unassisted matches on every map and difficulty without stalling', () => {
-  for (const map of maps)
-    for (const difficulty of [0, 1, 2]) {
-      const m = new Match(map, difficulty, seed(442 + difficulty));
-      const budget = 7 * (20 + 105 + 5) * 60;
-      for (let frame = 0; frame < budget && m.phase !== 'over'; frame++) {
-        m.step(dt, { forward: 1, fire: true, use: true });
-        if (frame % 60 === 0)
-          for (const a of [...m.agents, m.hostage]) {
-            assert.ok(a.x >= 0 && a.z >= 0 && a.x <= map.width && a.z <= map.depth);
-            assert.ok(a.hp >= 0 && a.hp <= 100);
-          }
-      }
-      assert.equal(m.phase, 'over', `${map.name}: ${difficulty}`);
-      assert.equal(m.score[m.winner], 4);
-      assert.equal(m.score[0] + m.score[1], m.round);
+test('both spawns, the two entrances, and all objective areas are connected on each map', () => {
+  for (const map of maps) {
+    const m = new Match(map);
+    for (const [spawn, direction] of [
+      [map.spawn[0], -1],
+      [map.enemySpawn[0], 1],
+    ]) {
+      const opening = { x: spawn.x, z: spawn.z + direction * SPRINT_SPEED };
+      assert.ok(passable(map, spawn, opening), `${map.name}: player starts facing a wall`);
     }
+    const room = map.ceilings[0];
+    const front = room.z + room.d / 2;
+    const entry = { x: room.x, z: front + 1 };
+    const side = { x: map.shop.sideDoor.x + map.shop.side, z: map.shop.sideDoor.z };
+    for (const goal of [...map.sites, map.hostage, map.exit, room, entry, side]) {
+      assert.ok(walkable(map, goal), `${map.name}: ${JSON.stringify(goal)}`);
+      for (const from of [...map.spawn, ...map.enemySpawn]) {
+        assert.ok(walkable(map, from));
+        assert.ok(route(map, m.graph, from, goal).length > 0);
+      }
+    }
+    assert.equal(route(map, m.graph, entry, room).length, 1);
+    assert.equal(route(map, m.graph, side, room).length, 1);
+  }
 });
+
+for (const options of [
+  { mode: 'rescue' },
+  { mode: 'defusal', role: 'defend' },
+  { mode: 'defusal', role: 'attack' },
+]) {
+  test(`complete ${options.role || options.mode} matches on every map and difficulty without stalling`, () => {
+    for (const map of maps)
+      for (const difficulty of [0, 1, 2]) {
+        const m = new Match(map, difficulty, seed(442 + difficulty), options);
+        const budget = 7 * (20 + 105 + 40 + 5) * 60;
+        for (let frame = 0; frame < budget && m.phase !== 'over'; frame++) {
+          m.step(dt, { forward: 1, fire: true, use: true });
+          if (frame % 60 === 0)
+            for (const a of m.bodies) {
+              assert.ok(a.x >= 0 && a.z >= 0 && a.x <= map.width && a.z <= map.depth);
+              assert.ok(a.hp >= 0 && a.hp <= 100);
+            }
+        }
+        assert.equal(m.phase, 'over', `${map.name}: ${difficulty}`);
+        assert.equal(m.score[m.winner], 4);
+        assert.equal(m.score[0] + m.score[1], m.round);
+      }
+  });
+}

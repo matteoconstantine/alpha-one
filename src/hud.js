@@ -1,16 +1,22 @@
-import { $, equipment, icon, items, money, time } from './ui.js';
-import { WEAPONS, DIFFICULTIES, EXIT_RADIUS } from './sim.js';
+import { $, icon, money, time } from './ui.js';
+import { WEAPONS, DIFFICULTIES, EXIT_RADIUS, SITE_RADIUS, MODES, TEAMS, dispersion } from './sim.js';
+import { offers, owns } from './equipment.js';
+import { distance, bearing } from './spatial.js';
 import { rank, record, save } from './profile.js';
 
-const teamName = ['Rescue', 'Captors'];
-const teamColor = ['#67d8ff', '#ff8660'];
+const teamColor = ['#a0ccea', '#ef976d'];
 const team = (a) => `<b style="color:${teamColor[a.team]}">${a.name}</b>`;
+const instructions = {
+  rescue: 'Press <kbd>E</kbd> near the hostage and lead them to the extraction ring.',
+  defend: 'Guard A and B. Hold <kbd>E</kbd> at a planted bomb to defuse it. A kit halves the time.',
+  attack: 'Carry the case to A or B. Stand still and hold <kbd>E</kbd> to plant, then hold the site.',
+};
 
 function text(id, value) {
-  if ($(id).textContent !== value) $(id).textContent = value;
+  if ($(id).textContent !== String(value)) $(id).textContent = value;
 }
 function radar(match) {
-  const { map, agents, hostage, view } = match;
+  const { map, agents, hostage, view, bomb } = match;
   const ctx = $('radar').getContext('2d');
   ctx.clearRect(0, 0, 340, 340);
   ctx.save();
@@ -30,11 +36,22 @@ function radar(match) {
     ctx.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
     ctx.strokeRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
   }
-  ctx.strokeStyle = '#64dcff';
-  ctx.lineWidth = 0.4;
-  ctx.beginPath();
-  ctx.arc(map.exit.x, map.exit.z, EXIT_RADIUS, 0, 2 * Math.PI);
-  ctx.stroke();
+  ctx.lineWidth = 0.34;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 3.2px sans-serif';
+  for (const zone of bomb ? map.sites : [map.exit]) {
+    ctx.strokeStyle = hostage ? '#96e2ba' : bomb.site === zone ? '#f47954' : '#ffce84';
+    ctx.fillStyle = '#181b1bbf';
+    ctx.beginPath();
+    ctx.arc(zone.x, zone.z, hostage ? EXIT_RADIUS : SITE_RADIUS, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.stroke();
+    if (zone.id) {
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.fillText(zone.id, zone.x, zone.z + 0.22);
+    }
+  }
   ctx.save();
   ctx.translate(view.x, view.z);
   ctx.rotate(view.yaw);
@@ -55,7 +72,7 @@ function radar(match) {
     ctx.save();
     ctx.translate(a.x, a.z);
     ctx.rotate(a.yaw);
-    ctx.fillStyle = a === view ? '#fff' : '#52ceff';
+    ctx.fillStyle = a === view ? '#fff' : a === bomb?.carrier ? '#ffbe56' : teamColor[0];
     const r = a === view ? 1.95 : 1.2;
     ctx.beginPath();
     ctx.moveTo(0, -r * 1.65);
@@ -67,17 +84,62 @@ function radar(match) {
     ctx.stroke();
     ctx.restore();
   }
-  ctx.fillStyle = '#ffb442';
-  ctx.fillRect(hostage.x - 1.15, hostage.z - 1.15, 2.3, 2.3);
+  const marker = hostage || ((bomb.site || bomb.team === view.team) && bomb.position);
+  if (marker) {
+    ctx.fillStyle = bomb?.site ? '#ff704b' : '#ffb442';
+    ctx.fillRect(marker.x - 1.05, marker.z - 1.05, 2.1, 2.1);
+    ctx.strokeRect(marker.x - 1.05, marker.z - 1.05, 2.1, 2.1);
+  }
   ctx.restore();
 }
 
+function objective(match) {
+  const { hostage, bomb, map, view } = match;
+  const el = $('objective');
+  let label, goals;
+  if (hostage) {
+    label = !hostage.leader ? 'Hostage' : hostage.leader === view ? 'Extract' : 'Cover escort';
+    goals = [hostage.leader ? map.exit : hostage];
+  } else if (bomb.site) {
+    label = `${view.team === bomb.team ? 'Hold' : 'Defuse'} at ${bomb.site.id}`;
+    goals = [bomb.position];
+  } else if (bomb.team === view.team && bomb.dropped) {
+    label = 'Recover case';
+    goals = [bomb.position];
+  } else if (bomb.team === view.team && bomb.carrier !== view) {
+    label = 'Cover carrier';
+    goals = [bomb.carrier];
+  } else {
+    label = bomb.team === view.team ? 'Plant' : 'Defend';
+    goals = map.sites;
+  }
+  const title =
+    label + goals.map((g) => `<i>↑</i>${g.name ?? g.id ?? ''} ${Math.round(distance(view, g))} m`).join('');
+  if (el.dataset.label !== title) {
+    el.dataset.label = title;
+    el.innerHTML = title;
+  }
+  for (const [i, goal] of goals.entries())
+    el.children[i].style.transform = `rotate(${bearing(view, goal) - view.yaw}rad)`;
+}
+
+function prompt(match, freeMouse) {
+  const { bomb, view: v, player: p } = match;
+  if (match.canRescue) return '[E] Escort hostage';
+  if (bomb?.user === v) return bomb.site ? 'Defusing' : 'Planting';
+  if (bomb?.interaction(p)) return `Stand still · Hold E to ${bomb.site ? 'defuse' : 'plant'}`;
+  if (v.reload) return 'Reloading';
+  if (!v.ammo)
+    return v.reserve ? '[R] Reload' : v.backup?.ammo ? `Switch to ${WEAPONS[v.backup.weapon].name}` : 'Empty';
+  return freeMouse && p.alive ? 'Click to capture mouse · P to pause' : '';
+}
+
 function standings(match) {
-  return [0, 1]
-    .map(
-      (
-        i,
-      ) => `<table><thead><tr><th style="color:${teamColor[i]}">${teamName[i]} &nbsp; ${match.score[i]}</th><th>K</th><th>A</th><th>D</th></tr></thead>
+  return TEAMS.map(
+    (
+      name,
+      i,
+    ) => `<table><thead><tr><th style="color:${teamColor[i]}">${name} &nbsp; ${match.score[i]}</th><th>K</th><th>A</th><th>D</th></tr></thead>
     <tbody>${match.agents
       .filter((a) => a.team === i)
       .map(
@@ -85,13 +147,11 @@ function standings(match) {
           `<tr class="${a.alive ? '' : 'out'}"><td>${a.name}</td><td>${a.kills}</td><td>${a.assists}</td><td>${a.deaths}</td></tr>`,
       )
       .join('')}</tbody></table>`,
-    )
-    .join('');
+  ).join('');
 }
 export class Hud {
   constructor(profile) {
     this.profile = profile;
-    this.rescues = 0;
     this.feeds = [];
     this.clock = 0;
     $('board').hidden = true;
@@ -109,8 +169,14 @@ export class Hud {
         until: this.clock + 4,
       });
     }
-    if (e.type === 'round' && e.reason === 'Hostage rescued' && match.hostage.leader === match.player)
-      this.rescues++;
+    if (e.type === 'plant') this.feeds.push({ html: `Bomb planted · ${e.site.id}`, until: this.clock + 4 });
+    if (e.type === 'escort')
+      this.feeds.push({ html: `${team(e.agent)} is escorting the hostage`, until: this.clock + 4 });
+    if ((e.type === 'drop' || e.type === 'pickup') && e.agent.team === 0)
+      this.feeds.push({
+        html: e.type === 'drop' ? 'Case dropped' : `${team(e.agent)} picked up the case`,
+        until: this.clock + 4,
+      });
     if (e.type === 'hit') {
       if (e.target === match.player) this.damage = 0.42;
       if (e.agent === match.player) {
@@ -125,16 +191,17 @@ export class Hud {
     $('round').innerHTML = `<div class="panel">
       <div class="eyebrow"><span class="bars"></span>Round ${match.round} &nbsp;/&nbsp; ${match.map.name} <span id="buytime">${time(match.timer)}</span></div>
       <div class="shop-head"><h2>Buy equipment</h2><b>${money(p.money)}</b></div>
-      <div class="shop">${items
-        .map((w, i) => {
-          const owned = i === 3 ? p.armor === 100 : p.weapon === w.id;
+      <div class="shop">${offers(p)
+        .map((w) => {
+          const owned = owns(p, w.id);
           return `<button data-buy="${w.id}" ${owned || p.money < w.price ? 'disabled' : ''} class="${owned ? 'owned' : ''}">
-          ${equipment(i)}${w.name}<small>${owned ? 'Equipped' : w.price ? money(w.price) : 'Free'}</small></button>`;
+          <img class="item" src="/art/gear-${w.id}.webp" alt="">${w.name}<small>${owned ? 'Equipped' : money(w.price)}</small></button>`;
         })
         .join('')}</div>
-      <p>First to 4 wins. Friendly fire is on. Press <kbd>E</kbd> near the hostage and return to the blue zone, or eliminate all captors.</p>
+      <div class="label">${MODES[match.mode]} · Allies${match.bomb ? ' / ' + match.role : ''}</div>
+      <p>${instructions[match.role]}</p>
       <button data-action="ready" class="primary">Start round ${icon('ChevronsRight')}</button>
-      <div class="help"><button data-action="controls">Controls</button><button data-action="pause">Pause</button></div></div>`;
+      <div class="help"><small>First to 4 · Friendly fire on</small><button data-action="pause">Pause <kbd>P</kbd></button></div></div>`;
   }
 
   transition(match) {
@@ -144,7 +211,9 @@ export class Hud {
     $('round').hidden = phase === 'live';
     $('round').className = phase;
     $('board').hidden = true;
-    if (phase === 'buy') {
+    if (phase === 'live') {
+      $('round').replaceChildren();
+    } else if (phase === 'buy') {
       this.damage = this.hit = 0;
       this.feeds = [];
       this.buy(match);
@@ -154,10 +223,10 @@ export class Hud {
         <h2>Round ${won ? 'won' : 'lost'}</h2><b>${score.join(' &nbsp; : &nbsp; ')}</b>
         <small id="next"></small></div>`;
     } else if (phase === 'over') {
-      const { delta } = record(this.profile, match, this.rescues);
+      const { delta } = record(this.profile, match);
       const saved = save(this.profile);
       $('round').innerHTML = `<div class="panel">
-        <div class="eyebrow">${match.map.name} &nbsp; / &nbsp; ${DIFFICULTIES[match.difficulty].name}</div>
+        <div class="eyebrow">${match.map.name} / ${MODES[match.mode]} / ${DIFFICULTIES[match.difficulty].name}</div>
         <h2>${won ? 'Victory' : 'Defeat'} &nbsp; ${score.join(' : ')}</h2>
         <div class="tables">${standings(match)}</div>
         <p>${rank(this.profile.rating).name} &nbsp; / &nbsp; ${this.profile.rating} RP (${delta >= 0 ? '+' : ''}${delta})${saved ? '' : ' · Local storage unavailable'}</p>
@@ -170,66 +239,56 @@ export class Hud {
     if (match.phase === 'buy') return text('buytime', time(match.timer));
     if (match.phase === 'result') return text('next', `Next round in ${Math.ceil(match.timer)}`);
     if (match.phase !== 'live') return;
-    const { view: v, player: p, agents, hostage: h } = match;
+    const { view: v, player: p, agents, bomb } = match;
     $('board').hidden = !tab;
     if (tab && this.clock >= (this.nextBoard || 0)) {
       $('board').innerHTML =
-        `<div class="panel"><h2>${match.map.name}</h2><div class="tables">${standings(match)}</div></div>`;
+        `<div class="panel"><div class="eyebrow">${MODES[match.mode]} / ${match.role}</div><h2>${match.map.name}</h2><div class="tables">${standings(match)}</div></div>`;
       this.nextBoard = this.clock + 0.2;
     }
     text('hp', v.hp);
     text('armor', v.armor);
     text('wallet', money(p.money));
     text('weapon', WEAPONS[v.weapon].name);
+    const stance = [
+      v.sprint ? 'Sprinting' : v.crouch > 0.5 ? 'Crouched' : '',
+      v.kit ? 'Kit' : v === bomb?.carrier ? 'Case' : '',
+      v.backup ? (v.weapon === 'pistol' ? '[1] Primary' : '[2] Pistol') : '',
+    ];
+    text('stance', stance.filter(Boolean).join(' · '));
     text('mag', v.ammo);
     text('reserve', `/ ${v.reserve}`);
     $('ammo').style.setProperty('--remaining', `${(v.ammo / WEAPONS[v.weapon].mag) * 100}%`);
     $('ammo').classList.toggle('low', v.ammo <= WEAPONS[v.weapon].mag * 0.22);
     $('vitals').classList.toggle('low', v.hp <= 30);
     text('timer', time(match.timer));
-    text('number', `Round ${match.round}`);
+    text('number', bomb?.site ? `Site ${bomb.site.id}` : `Round ${match.round}`);
+    $('timer').classList.toggle('urgent', !!bomb?.site || match.timer <= 10);
     for (const i of [0, 1]) {
       const el = $(i ? 'red' : 'blue');
       const alive = agents.filter((a) => a.team === i && a.alive).length;
       if (el.dataset.count !== `${match.score[i]}:${alive}`) {
         el.dataset.count = `${match.score[i]}:${alive}`;
         el.style.setProperty('--alive', `${alive * 20}%`);
-        el.innerHTML = `${match.score[i]}<small>${alive} alive</small>`;
+        el.innerHTML = `${match.score[i]}<small>${TEAMS[i]} · ${alive}</small>`;
       }
     }
-    const goal = h.leader ? match.map.exit : h;
-    const angle = Math.atan2(goal.x - v.x, v.z - goal.z) - v.yaw;
-    const distance = Math.round(Math.hypot(goal.x - v.x, goal.z - v.z));
-    const label = h.leader ? (h.leader === p ? 'Extract' : 'Cover escort') : 'Hostage';
-    const title = `${label} · ${distance} m`;
-    if ($('objective').dataset.label !== title) {
-      $('objective').dataset.label = title;
-      $('objective').innerHTML = `<i>↑</i>${title}`;
-    }
-    $('objective').firstChild.style.transform = `rotate(${angle}rad)`;
-    $('cross').style.setProperty('--gap', `${(v.aim ? 2 : 4) + v.recoil * 180}px`);
-    $('cross').style.opacity = Math.max(0, 1 - aim * 1.45);
+    objective(match);
+    $('cross').style.setProperty('--gap', `${2 + dispersion(v) * 215}px`);
+    $('cross').style.opacity = v.sprint || v.acting || !v.alive ? 0 : Math.max(0, 1 - aim * 1.45);
     this.damage = Math.max(0, this.damage - dt);
     this.hit = Math.max(0, this.hit - dt);
     $('damage').style.opacity = this.damage * 2;
     $('hit').style.opacity = this.hit > 0 ? 1 : 0;
+    text('prompt', prompt(match, freeMouse));
+    $('interaction').hidden = bomb?.user !== v;
+    if (bomb?.user === v) $('interaction').value = bomb.progress;
     text(
-      'prompt',
-      match.canRescue
-        ? '[E] Escort hostage'
-        : v.reload
-          ? 'Reloading'
-          : !v.ammo
-            ? v.reserve
-              ? '[R] Reload'
-              : 'Empty'
-            : freeMouse
-              ? 'Click to capture mouse · P to pause'
-              : '',
+      'spectate',
+      p.alive ? '' : v.alive ? `Spectating ${v.name}  /  Click to switch` : 'Allies eliminated',
     );
-    text('spectate', p.alive ? '' : `Spectating ${v.name}  /  Click to switch`);
+    this.feeds = this.feeds.filter((f) => f.until > this.clock);
     const feed = this.feeds
-      .filter((f) => f.until > this.clock)
       .slice(-4)
       .map((f) => `<div>${f.html}</div>`)
       .join('');

@@ -51,21 +51,9 @@ export async function loadSurfaces(map, sky, aniso) {
 export function siteMaterial(type, maps, atlas, instanced) {
   const closed = instanced && type !== 'leaf' && type !== 'pine';
   const options = { vertexColors: !instanced, side: closed ? T.FrontSide : T.DoubleSide };
-  const lit = (strength) =>
-    new T.MeshBasicMaterial({
-      ...options,
-      color: new T.Color().setScalar(strength),
-    });
   switch (type) {
-    case 'neon':
-      return lit(7.5);
     case 'light':
-      return lit(3.8);
-    case 'display': {
-      const display = lit(3.15);
-      display.map = atlas;
-      return display;
-    }
+      return new T.MeshBasicMaterial({ ...options, color: new T.Color().setScalar(2.45) });
     case 'label':
       return new T.MeshStandardMaterial({ ...options, map: atlas, alphaTest: 0.34, roughness: 0.56 });
     case 'glass':
@@ -197,19 +185,13 @@ export function wetGround(scene, map, surface, paint, mask, wetness) {
   floor.receiveShadow = true;
   scene.add(floor);
   const reflect = floor.onBeforeRender;
-  let refresh = 0,
-    frame = 0;
-  floor.onBeforeRender = function (...args) {
-    if (refresh && frame++ % refresh === 0) reflect.apply(this, args);
-  };
-  return (width, height, quality) => {
-    const fraction = [0, 0.43, 0.7][quality];
-    refresh = [0, 2, 1][quality];
-    frame = 0;
-    uniforms.useMirror.value = refresh > 0;
-    uniforms.reflection.value = refresh ? floor.getRenderTarget().texture : surface.map;
-    floor
-      .getRenderTarget()
-      .setSize(Math.max(1, Math.round(width * fraction)), Math.max(1, Math.round(height * fraction)));
+  return (width, height, hdr) => {
+    floor.onBeforeRender = hdr ? reflect : () => {};
+    uniforms.useMirror.value = hdr;
+    uniforms.reflection.value = hdr ? floor.getRenderTarget().texture : surface.map;
+    if (hdr)
+      floor
+        .getRenderTarget()
+        .setSize(Math.max(1, Math.round(width * 0.7)), Math.max(1, Math.round(height * 0.7)));
   };
 }

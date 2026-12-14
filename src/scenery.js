@@ -9,10 +9,9 @@ const ink = 0x192833,
   iron = 0x3b4b54,
   zinc = 0x9caeb0,
   ivory = 0xfff2d1;
-const amber = 0xffad33,
-  rust = 0xbd491f,
-  cyan = 0x4fffe5,
-  coral = 0xff6454;
+const amber = 0xd89b3d,
+  rust = 0x9e482e,
+  coral = 0xc45442;
 
 function frame(g, x, z, yaw = 0) {
   const c = Math.cos(yaw),
@@ -30,9 +29,9 @@ function frame(g, x, z, yaw = 0) {
   function panel(u, y, v, w, h, tint, type = 'distant') {
     g.quad(...rectangle(u, y, v, w, h), tint, type);
   }
-  function sign(u, y, v, w, text, bg = '#122b37', fg = '#9bffe5') {
+  function sign(u, y, v, w, text, bg = '#293e37', fg = '#fff0c8') {
     box(u, y, v - 0.075, w + 0.16, w / 4 + 0.15, 0.12, ink);
-    g.sign(rectangle(u, y, v, w, w / 4), text, bg, fg, true);
+    g.sign(rectangle(u, y, v, w, w / 4), text, bg, fg);
   }
   return { point, box, panel, sign };
 }
@@ -57,22 +56,22 @@ function antenna(g, x, y, z, h) {
   f.box(0, y + h / 2, 0, 0.13, h, 0.13, zinc);
   f.box(0, y + h * 0.22, 0, 0.32, h * 0.44, 0.32, iron);
   for (const k of [0.45, 0.67]) f.box(0, y + h * k, 0, 1.1, 0.09, 0.09, zinc);
-  f.box(0, y + h, 0, 0.23, 0.25, 0.23, 0xff3420, 'neon');
+  f.box(0, y + h, 0, 0.23, 0.25, 0.23, 0xff3420, 'light');
 }
 
 // Concrete bays, vertical spines, and continuous balconies each have a
 // different rhythm. Only draw windows on elevations visible from the site.
 const finishes = {
-  mill: { wall: 0x657576, trim: 0x97a7a7, glass: 0x213642, glow: amber },
-  relay: { wall: 0x293b4a, trim: 0x98acb3, glass: 0x49707e, glow: cyan },
-  glass: { wall: 0x223443, trim: 0x496178, glass: 0x557082, glow: 0xff9a55 },
-  wharf: { wall: 0x6b4642, trim: 0xc28864, glass: 0x252c3e, glow: 0xff564b },
-  terrace: { wall: 0x7dc6cc, trim: 0xfff7e1, glass: 0x28789a, glow: cyan },
-  deco: { wall: 0xfa9569, trim: 0xffeed5, glass: 0x2a697e, glow: 0xff507a },
+  mill: { wall: 0x777b76, trim: 0x9b9b8f, glass: 0x354446 },
+  lodge: { wall: 0xc3af91, trim: 0x684632, glass: 0x475452 },
+  glass: { wall: 0x40494d, trim: 0x737976, glass: 0x557082 },
+  wharf: { wall: 0x764f42, trim: 0xa07e62, glass: 0x373a41 },
+  terrace: { wall: 0xc3c6ae, trim: 0xfff7e1, glass: 0x4c737a },
+  deco: { wall: 0xe1a474, trim: 0xffeed5, glass: 0x466776 },
 };
 
 function highRise(g, map, { x, z, w, d, h, style }) {
-  const { wall, trim, glass, glow } = finishes[style];
+  const { wall, trim, glass } = finishes[style];
   const hotel = style === 'deco' || style === 'terrace';
   const floors = Math.floor((h - 4) / 2.7),
     pitch = (h - 4) / floors;
@@ -97,12 +96,12 @@ function highRise(g, map, { x, z, w, d, h, style }) {
       gap = (width - 0.7) / bays;
     for (let i = 0; i < floors; i++) {
       const y = 4 + (i + 0.5) * pitch;
-      const open = g.rand() < (map.id === 'port-ember' ? 0.45 : 0.19);
+      const open = g.rand() < (map.id === 'port-ember' ? 0.16 : 0.04);
       f.panel(0, y, v + 0.025, width - 0.5, pitch * 0.72, glass);
       for (let j = 0; j < bays; j++) {
         const u = (j - bays / 2 + 0.5) * gap;
-        const lit = g.rand() < (open ? 0.62 : 0.055);
-        const tint = lit ? (g.rand() < 0.4 ? 0xffc674 : 0xb39168) : hotel ? 0x67bccd : 0x9e8e85;
+        const lit = g.rand() < (open ? 0.32 : 0.015);
+        const tint = lit ? (g.rand() < 0.4 ? 0xe6bd88 : 0xb39168) : hotel ? 0x89b5bf : 0x9e8e85;
         if (lit || g.rand() < 0.16)
           f.panel(u, y + 0.1, v + 0.055, gap - 0.25, pitch * 0.47, tint, lit ? 'light' : 'glass');
       }
@@ -112,18 +111,32 @@ function highRise(g, map, { x, z, w, d, h, style }) {
       const thick = style === 'mill' || (style === 'deco' && j % 2 === 0);
       f.box((j - bays / 2) * gap, h / 2, v + 0.08, thick ? 0.4 : 0.1, h, thick ? 0.38 : 0.2, trim, 'distant');
     }
-    if (style === 'relay' || style === 'deco') {
+    if (style === 'deco') {
       const u = width / 2 - 1;
       f.box(u, h / 2 + 1, v + 0.3, 1.55, h + 2, 0.8, trim, 'distant');
-      f.panel(u, h * 0.77, v + 0.72, 0.27, h * 0.48, glow, 'neon');
     }
   }
-  if (style === 'glass' || style === 'deco') {
-    // Set back the crown in stages, with a lit reveal between tiers.
+  if (style === 'lodge') {
+    for (const s of [-1, 1]) {
+      const edge = s * (d / 2 + 0.85),
+        end = w / 2 + 0.85;
+      g.quad(
+        mass.point(-end, h, edge),
+        mass.point(end, h, edge),
+        mass.point(end, h + 2.5, 0),
+        mass.point(-end, h + 2.5, 0),
+        0x573928,
+        'distant',
+      );
+      mass.box(0, h + 0.02, edge, w + 1.78, 0.31, 0.18, 0x443a32, 'distant');
+    }
+    mass.box(-w * 0.21, h + 1.6, -0.8, 0.75, 3.6, 0.83, 0x774d39, 'distant');
+  } else if (style === 'glass' || style === 'deco') {
+    // Recess the penthouse, with a shaded reveal between tiers.
     for (let i = 0; i < 3; i++) {
       const k = 0.83 - i * 0.2;
       mass.box(0, h + i * 1.65 + 0.82, 0, w * k, 1.67, d * k, trim, 'distant');
-      mass.box(0, h + i * 1.65 + 1.42, 0, w * k + 0.1, 0.16, d * k + 0.1, glow, 'light');
+      mass.box(0, h + i * 1.65 + 1.42, 0, w * k + 0.1, 0.16, d * k + 0.1, iron, 'distant');
     }
     if (!hotel) antenna(g, x, h + 4.9, z, 5);
   } else {
@@ -131,32 +144,24 @@ function highRise(g, map, { x, z, w, d, h, style }) {
     if (style === 'mill') {
       for (const u of [0.27, 0.38]) mass.box(w * u, h + 1.7, 0, 0.6, 3.4, 1.1, iron, 'distant');
     } else {
-      mass.box(0, h + 0.3, 0, w + 0.23, 0.19, d + 0.23, glow, 'light');
-      if (style === 'relay') antenna(g, x - w * 0.24, h + 1.9, z, 7);
+      mass.box(0, h + 0.3, 0, w + 0.23, 0.19, d + 0.23, trim, 'distant');
     }
   }
 }
 
-// Flush instrument panels in clear wall bays. The switchgear, louvers and
-// display fit inside the depth of the adjacent pilasters.
-function terminal(g, x, z, yaw, text, color = cyan) {
+// Enamel notice frames with peeling delivery slips and paper bulletins.
+function notices(g, x, z, yaw, text) {
   const f = frame(g, x, z, yaw);
   f.box(0, 1.36, -0.02, 1.35, 1.66, 0.13, iron);
   f.box(0, 1.36, 0.052, 1.27, 1.58, 0.02, zinc);
-  f.box(0, 1.53, 0.065, 1.08, 0.62, 0.022, ink, 'glass');
-  f.sign(0, 1.99, 0.083, 0.91, text, '#1e292d', '#ffcf75');
-  f.panel(-0.23, 1.71, 0.08, 0.5, 0.038, color, 'light');
-  for (let i = 0; i < 9; i++) {
-    const h = 0.08 + g.rand() * 0.23;
-    f.panel(-0.45 + i * 0.065, 1.29 + h / 2, 0.08, 0.048, h, color, 'light');
-  }
+  f.box(0, 1.23, 0.065, 1.18, 1.19, 0.022, 0x77553c, 'wood');
+  f.sign(0, 1.99, 0.083, 0.97, text);
   for (let i = 0; i < 5; i++) {
-    f.panel(0.34, 1.7 - i * 0.085, 0.08, i % 2 ? 0.21 : 0.28, 0.024, i === 4 ? amber : ivory, 'light');
-    f.box(-0.24, 0.76 + i * 0.076, 0.066, 0.6, 0.036, 0.04, iron);
-  }
-  for (const u of [0.22, 0.41]) {
-    f.box(u, 0.96, 0.073, 0.16, 0.18, 0.034, ink);
-    f.panel(u, 0.96, 0.095, 0.1, 0.11, u > 0.3 ? color : amber, 'light');
+    const u = ((i % 3) - 1) * 0.36 + (i > 2 ? 0.13 : 0),
+      y = i > 2 ? 0.98 : 1.49;
+    f.panel(u, y, 0.085, 0.32, 0.42, i % 2 ? 0xe9e3c9 : 0xc1be99, 'stone');
+    f.panel(u, y + 0.09, 0.09, 0.24, 0.039, i % 2 ? iron : rust);
+    for (let k = 0; k < 6; k++) f.panel(u, y + 0.02 - k * 0.029, 0.09, 0.23 - g.rand() * 0.07, 0.01, iron);
   }
 }
 
@@ -246,7 +251,7 @@ function spillway(g) {
     for (const side of [-1, 1]) {
       const x = u + side * 2.45;
       f.box(x, h / 2 - 2, 1.37, 0.86, h - 3, 0.81, iron, 'distant');
-      f.box(x, h / 2, 1.79, 0.16, h - 6.4, 0.1, cyan, 'light');
+      f.box(x, h / 2, 1.79, 0.16, h - 6.4, 0.1, zinc);
     }
     f.box(u, h - 1.48, -2, 7.5, 2.86, 7.6, 0x2b4f5c, 'glass');
     for (let i = -3; i <= 3; i++) {
@@ -255,9 +260,9 @@ function spillway(g) {
     }
     f.box(u, h - 2.97, -2, 8.55, 0.6, 8.5, rust);
     f.box(u, h, -2, 8.3, 0.44, 8.4, iron);
-    f.box(u, h - 0.21, 2.16, 7.9, 0.09, 0.2, ivory, 'neon');
+    f.box(u, h - 0.21, 2.16, 7.9, 0.09, 0.2, zinc);
     antenna(g, 23 + u, h + 0.15, -8, 5.4);
-    f.sign(u, h - 4.65, 1.45, 3.8, u < 0 ? '01 / A' : '02 / B', '#32271f', '#ffb441');
+    f.sign(u, h - 4.65, 1.45, 3.8, u < 0 ? 'INTAKE' : 'OUTLET', '#32271f', '#ffce96');
   }
   for (const y of [20.4, 23.4]) f.box(0, y, 0, 31, 0.31, 2.5, iron);
   for (let i = -5; i < 5; i++) {
@@ -295,14 +300,29 @@ function alpinePass(g) {
       const h = low + ((high - low) * (x - a)) / (b - a) + g.rand() * 1.9;
       const z = -50 + Math.sin(x * 0.21) * 3 + g.rand() * 2;
       const snow = 0.1 + Math.max(0, h - 36) * (0.14 + g.rand() * 0.48);
-      const section = [
-        [x, -1, -32],
-        [x, h - snow, z + snow * 0.55],
-        [x, h, z],
-      ];
+      // From the yard the valley walls are almost edge-on. Sloping strata
+      // give the exposed rock its own silhouette beneath the broken snow line.
+      const section = [[x, -1, -32]];
+      for (let j = 1; j < 7; j++) {
+        const f = j / 7;
+        const fold = Math.sin(x * 0.47 + j) + 0.6 * Math.sin(x * 2.2 - j * 0.4);
+        section.push([
+          x + 2.2 * Math.sin(f * Math.PI) * Math.cos(0.21 * x + j * 0.8),
+          f * (h - snow) + fold * 0.9,
+          z + (1 - f) * 18 + fold * 1.8 + snow * f * 0.55,
+        ]);
+      }
+      section.push([x, h - snow, z + snow * 0.55], [x, h, z]);
       if (previous) {
-        g.quad(previous[0], section[0], section[1], previous[1], 0x496174, 'distant');
-        g.quad(previous[1], section[1], section[2], previous[2], 0xc4d8de, 'distant');
+        for (let j = 1; j < section.length; j++) {
+          const tint = j === 8 ? 0xfafaff : j < 5 ? 0x526c6c : 0x8899a5;
+          g.quad(previous[j - 1], section[j - 1], section[j], previous[j], tint, 'stone', [
+            x / 7,
+            (j - 1) / 2,
+            (x + 1) / 7,
+            j / 2,
+          ]);
+        }
       }
       previous = section;
     }
@@ -337,7 +357,7 @@ function switchyard(g) {
       beam(g, [u, h - 1.3, z], [u, h, z], 0.115, iron);
       for (let i = 1; i <= 6; i++)
         g.instance('steel', 'cylinder', 0x83b6b2, u, h - 0.19 * i, z, 0.4, 0.086, 0.4);
-      g.instance('neon', 'box', coral, u, h + 0.09, z, 0.18, 0.22, 0.18);
+      g.instance('light', 'box', coral, u, h + 0.09, z, 0.18, 0.22, 0.18);
     }
   }
 }
@@ -349,30 +369,28 @@ function blackridge(g) {
   serviceBridge(g, [10.25, 7, 42.5], [32.5, 8, 36.25], 'PUMP  01');
   serviceBridge(g, [10.6, 7, 13.3], [25.5, 7, 13.35], 'GRID  03');
   serviceBridge(g, [39.65, 5, 22.55], [39.6, 8, 34.35], 'SUPPLY');
-  terminal(g, 20, 0, 0, 'GRID');
-  terminal(g, 26, 56, Math.PI, 'POWER', amber);
-  terminal(g, 0, 22, tau / 4, 'VALVE');
-  terminal(g, 46, 50, -tau / 4, 'GRID');
-  terminal(g, 27, 28, tau / 4, 'FLOW');
-  terminal(g, 21, 28, -tau / 4, 'FLOW');
+  notices(g, 20, 0, 0, 'STAFF');
+  notices(g, 26, 56, Math.PI, 'ROUTES');
+  notices(g, 0, 22, tau / 4, 'RIVER WALK');
+  notices(g, 46, 50, -tau / 4, 'DEPOT');
 
   // The intake's original orange bands, front placard and top rail stay
   // clear. Mount a gauge strip and work lights on the bare portions.
   g.rod([24, 7.35, 28], [24, 7.65, 28], 2.8, iron, 2.8, 32);
-  g.rod([24, 7.45, 28], [24, 7.55, 28], 2.82, cyan, 2.82, 32, 'light');
+  g.rod([24, 7.45, 28], [24, 7.55, 28], 2.82, zinc, 2.82, 32);
   for (let i = 0; i < 20; i++) {
     const f = frame(g, 24, 28, (i * tau) / 20);
     f.box(0, 5.16, 2.77, 0.075, 1.52, 0.09, iron);
     if (i % 4 === 2) {
       f.box(0, 9.06, 2.77, 0.18, 0.13, 0.18, iron);
-      f.box(0, 9.2, 2.77, 0.12, 0.19, 0.12, amber, 'neon');
+      f.box(0, 9.2, 2.77, 0.12, 0.19, 0.12, amber, 'light');
     }
   }
   const base = frame(g, 24, 31);
   for (const u of [-2.61, 2.61]) {
     base.box(u, 2.14, 0.025, 0.3, 4.16, 0.11, ink);
     for (let i = 0; i < 10; i++)
-      base.panel(u, 0.36 + i * 0.39, 0.09, 0.14, 0.26, i < 7 ? amber : zinc, i < 7 ? 'light' : 'steel');
+      base.panel(u, 0.36 + i * 0.39, 0.09, 0.14, 0.26, i < 7 ? amber : zinc, 'steel');
   }
 }
 
@@ -423,7 +441,7 @@ function crossing(g) {
       beam(g, f.point(u, 12, side * 2.13), f.point(u, 30.45, side * 2.13), 1.06, 0xddd8ca, 'distant');
     }
     for (const y of [22, 28, 30.5]) f.box(u, y, 0, 1.44, 0.53, 5.6, rust, 'distant');
-    f.box(u, 31, 0, 0.44, 0.68, 0.44, 0xff3820, 'neon');
+    f.box(u, 31, 0, 0.44, 0.68, 0.44, 0xff3820, 'light');
   }
   // The two main cables sag between saddles; short side spans descend
   // to the anchor piers. Beaded lights follow the actual cable path.
@@ -485,7 +503,7 @@ function freighter(g) {
   }
   f.box(21, 6.9, 0, 0.24, 7, 0.24, ivory);
   f.box(21, 9.2, 0, 0.22, 0.2, 3.6, ivory);
-  f.box(21, 10.44, 0, 0.2, 0.23, 0.2, 0xff5a40, 'neon');
+  f.box(21, 10.44, 0, 0.2, 0.23, 0.2, 0xff5a40, 'light');
   for (const v of [-1.8, 1.8]) beam(g, f.point(18.6, 3.4, v), f.point(21, 9.2, v), 0.07, ink);
 }
 
@@ -516,7 +534,7 @@ function deliveryTruck(g, x, z, paint) {
     f.box(side * 0.91, 3.29, 3.96, 0.27, 0.12, 0.17, amber, 'light');
   }
   const side = frame(g, x, z, x < 0 ? tau / 4 : -tau / 4);
-  side.sign(1.4, 2.6, 1.29, 3.4, 'NORD  / /', '#213644', '#abccca');
+  side.sign(1.4, 2.6, 1.29, 3.4, 'NORD CARGO', '#213644', '#abccca');
 }
 
 // Match the existing crane pivots and the local x direction of their jibs.
@@ -550,11 +568,11 @@ function craneRig(g, x, z, direction, id) {
   for (let i = 1; i < hook.length; i++) beam(g, bend(hook[i - 1]), bend(hook[i]), 0.135, iron);
   for (const v of [-1, 1]) {
     f.box(-s, 24.25, v, 0.54, 0.6, 0.54, ink);
-    f.box(-s, 24.68, v, 0.34, 0.34, 0.34, 0xff391d, 'neon');
-    f.box(27 * s, 17.35, v, 0.27, 0.32, 0.26, 0xff5631, 'neon');
+    f.box(-s, 24.68, v, 0.34, 0.34, 0.34, 0xff391d, 'light');
+    f.box(27 * s, 17.35, v, 0.27, 0.32, 0.26, 0xff5631, 'light');
     for (let i = 1; i <= 26; i += 5) {
       f.box(i * s, 14.66, v, 1.1, 0.29, 0.57, iron);
-      f.box(i * s, 14.5, v, 0.88, 0.09, 0.47, 0xffdc95, 'neon');
+      f.box(i * s, 14.5, v, 0.88, 0.09, 0.47, 0xffdc95, 'light');
     }
   }
   // Rail trolley and suspended spreader, above the stacks.
@@ -567,7 +585,7 @@ function craneRig(g, x, z, direction, id) {
     for (const v of [-1.3, 1.3]) {
       beam(g, f.point(u, 8.81, v), f.point(18 * s + k * 1.24, 14.72, v), 0.046, ink);
       f.box(u, 8.4, v, 0.43, 0.28, 0.33, ink);
-      f.box(u, 8.38, v * 1.13, 0.26, 0.12, 0.06, coral, 'neon');
+      f.box(u, 8.38, v * 1.13, 0.26, 0.12, 0.06, coral, 'light');
     }
   }
 }
@@ -597,7 +615,7 @@ function refinery(g) {
     for (let i = 0; i < 5; i++)
       g.instance('distant', 'cylinder', i % 2 ? ivory : rust, ...stack(h - 6.75 + i * 1.5), 1.9, 1.5, 1.9);
     g.instance('distant', 'cylinder', iron, ...stack(h), 2.05, 0.45, 2.05);
-    f.box(u, h + 0.32, -4.24, 0.25, 0.27, 0.25, coral, 'neon');
+    f.box(u, h + 0.32, -4.24, 0.25, 0.27, 0.25, coral, 'light');
   }
 }
 
@@ -620,7 +638,7 @@ function quayOffice(g) {
   f.box(2.39, 1.42, 1.6, 1.21, 2.84, 0.12, 0xc59854);
   f.box(2.39, 2.06, 1.69, 0.9, 1.15, 0.12, ink, 'glass');
   f.sign(-0.28, 3.45, 1.78, 3.48, 'CUSTOMS', '#103441', '#ffaf39');
-  terminal(g, 50.4, 19.81, -tau / 4, 'SCAN', amber);
+  notices(g, 50.4, 19.81, -tau / 4, 'FERRY');
   antenna(g, 52, 4, 24, 3.83);
 }
 
@@ -629,7 +647,7 @@ function floodlights(g, x, z, h) {
   f.box(0, h / 2, 0, 0.26, h, 0.26, iron);
   f.box(0, 1.18, 0, 0.53, 2.36, 0.53, zinc);
   f.box(0, h, 0.14, 2.6, 1.35, 0.35, ink);
-  f.box(0, h + 0.79, 0, 0.18, 0.26, 0.18, coral, 'neon');
+  f.box(0, h + 0.79, 0, 0.18, 0.26, 0.18, coral, 'light');
   for (const side of [-1, 1]) {
     beam(g, f.point(0, h - 1.9), f.point(side * 1.12, h - 0.62), 0.12, iron);
     for (const u of [-0.8, 0, 0.8]) {
@@ -653,9 +671,9 @@ function portEmber(g, map) {
   craneRig(g, 53, 49, -1, 'EAST  04');
   deliveryTruck(g, -3.5, 36.4, 0xd55e26);
   deliveryTruck(g, 51.4, 31, 0x217f92);
-  terminal(g, 34, 0, 0, 'MANIFEST', amber);
-  terminal(g, 10, 0, 0, 'GATE A');
-  terminal(g, 18, 56, Math.PI, 'GATE B');
+  notices(g, 34, 0, 0, 'MANIFEST');
+  notices(g, 10, 0, 0, 'GATE 1');
+  notices(g, 18, 56, Math.PI, 'GATE 2');
 }
 
 // Sunfall: a pair of spoked rims over the pier. Cabins hang vertically
@@ -873,7 +891,8 @@ function sunfall(g, map) {
   for (const z of [4, 19, 24, 45]) parasol(g, 50, z, z > 19 ? 0xf5ad37 : 0x199782);
   for (const z of [4, 20, 32, 40]) promenadeLamp(g, -0.34, z);
   for (const z of [6, 18, 34, 46]) promenadeLamp(g, 44.34, z);
-  for (const u of [-4.1, 4.1]) flowerBox(g, frame(g, 12, 38.5), u, 4.16, 0.18);
+  const market = frame(g, map.shop.x, map.shop.z + map.shop.d / 2);
+  for (const u of [-4.1, -1.25]) flowerBox(g, market, u, map.shop.h - 0.23, 0.18);
   flowerBox(g, frame(g, 39, 31), 1.95, 4.71, 1.07);
   flowerBox(g, frame(g, 21, 20.5), -2.17, 4.71, 1.07);
   flowerBox(g, frame(g, 35, 39, Math.PI), 2.12, 4.71, 1.07);

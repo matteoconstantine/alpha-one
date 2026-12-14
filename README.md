@@ -1,6 +1,6 @@
 # Alpha One
 
-An original, single-player 5v5 hostage-rescue FPS for desktop browsers. You play on the rescue team with four AI squadmates against five AI captors. Everything runs locally: no matchmaking, accounts, paid services, external asset requests or game installation.
+An original, single-player 5v5 FPS for desktop browsers. Join the **Allies** alongside four AI squadmates against five AI **Hostiles**. Play Hostage Rescue or either side of Bomb Defusal on any of three maps. Everything runs locally: no accounts, matchmaking, external asset requests or game installation.
 
 ## Play
 
@@ -11,41 +11,45 @@ npm ci
 npm start
 ```
 
-Open the URL Vite prints (usually `http://localhost:5173`). Select a map and difficulty, click **Deploy**, buy equipment, then **Start round**. The buy window also expires automatically after 20 seconds. Click the game to capture the mouse if needed. For best results, open the game in its own tab rather than an embedded preview.
+Open the URL Vite prints (usually `http://localhost:5173`) in its own tab. Choose the mode, role (for Defusal), map and difficulty. Click **Deploy**, buy equipment, then **Start round**. The 20-second buy phase also ends automatically. Click the game to capture the mouse if needed.
 
-### Graphics
-
-Change **Settings → Graphics** in the lobby or while paused. Changes apply immediately, including during a match. The menu and HUD stay at browser resolution.
-
-- **High** (default) — up to 1× pixel ratio / 2.1 megapixels, 2048² sun shadows, planar reflections at 43% resolution every other frame, contact occlusion, light shafts, reduced-resolution bloom and film grading.
-- **Ultra** — up to 1.6× / 4.2 megapixels, 4096² sun shadows, 70% reflections every frame, more occlusion and haze samples, and the full bloom chain.
-- **Performance** — up to 0.75× / 1.05 megapixels. Keeps material detail, contact shadows, atmosphere and ACES tone mapping, but skips the live mirror, shadow map and post-processing chain.
-
-All presets use a filtered sky probe for reflections when floating-point render targets are available. Without that support, the game uses Performance with extra sky fill. Software WebGL can be much slower than a hardware GPU.
-
-### Controls
-
-- **WASD** move at a run; hold **Shift** to walk quietly.
-- **Mouse** look; **left click** fire; hold **right click** to aim through the optic; **R** reload. Mouse sensitivity follows the zoom transition. If mouse capture is unavailable, use the arrow keys to look and Space to fire.
-- **E** when prompted: escort the hostage. The orange square on the radar is the hostage; the blue ring is extraction. Your teammates have cyan markings. Enemies do not appear on the radar.
-- Hold **Tab** for the scoreboard. After elimination, click to cycle living squadmates.
-- **P** or **Esc** pauses. Switching windows also pauses play.
+The top-right **skill rank badge** opens Career, including your local stats and five most recent results. The **gear** opens Settings with mute, master volume, mouse sensitivity and all controls. You can also open Settings while paused.
 
 ### Win the match
 
-Rescue the hostage by leading them into extraction, or eliminate the opposing team. The captors win if your team is eliminated or 105 seconds run out. Friendly fire is always active. Killing the hostage loses the round for the responsible team. If the escort is eliminated, another rescuer can take over. First team to four rounds wins; there is no side swap.
+First team to four rounds wins. Friendly fire is always on. Teams keep their roles throughout a match. Each round starts with 105 seconds on the clock.
 
-Start with $2,000 and an Arc-9. The Vektor costs $1,400, the Atlas $2,700 and armor $600. Purchases replace your current loadout without refunds. Survivors carry their equipment into the next round; ammunition replenishes between rounds. A win pays $2,800 and a loss $1,900, up to $9,000. Enemy eliminations pay $300; eliminating a teammate costs $600 and killing the hostage costs $1,000.
+- **Hostage Rescue** — Lead the civilian to the green extraction ring, or eliminate the Hostiles. The Hostiles win on timeout or if all Allies are eliminated. A lost escort can be replaced. The team responsible for a civilian casualty loses the round.
+- **Bomb Defusal · Attack** — You start with the case. Use the marked A or B zone; the on-screen interaction takes three seconds. A dropped case is picked up automatically by a nearby attacker. After a plant, hold the site for the 40-second countdown or eliminate the defenders.
+- **Bomb Defusal · Defend** — Prevent a plant until timeout or eliminate the attackers before a plant. Once planted, the clock keeps running even if all attackers are eliminated. Defusing takes six seconds, or three with a kit. Releasing the interaction key or moving interrupts progress.
 
-Finished matches update a local skill rank from Rookie to Colonel. Wins earn more points at higher difficulty; losses cost points, offset by eliminations, assists and rescues. Every 100 points advances a tier. Leaving a match early does not count. Career totals, the last five scores and settings live in `localStorage` on this browser and origin. Clearing site data resets them. Private browsing may prevent persistence.
+The compass and radar update with the objective. Only your squad appears on radar; it does not reveal enemy positions. The Allies wear field uniforms, helmets and blue identifiers. Hostiles wear mixed civilian and field clothing with caps, scarves or face coverings.
+
+### Controls
+
+- **WASD** move; hold **Shift** to sprint. Returning to a ready stance takes a moment. Hold **C** or **Ctrl** to crouch, lowering the camera and hitbox and reducing spread. Use **C** if your browser reserves Ctrl shortcuts.
+- **Mouse** look; **left click** fire; hold **right click** to aim. **1** primary, **2** pistol, **R** reload. If mouse capture is unavailable, drag or use the arrow keys to look and Space to fire.
+- **E** when prompted: press once to escort, or hold while stationary to plant or defuse. The HUD shows interaction progress.
+- Hold **Tab** for the scoreboard. After elimination, left/right click to cycle living squadmates.
+- **P** or **Esc** pauses. Switching windows also pauses play.
+
+### Equipment and progression
+
+Start with $2,000 and a Service Pistol. The shop is available only during the buy phase. Choose a Compact SMG ($1,400) or Patrol Rifle ($2,700) as your primary. A Kevlar vest costs $600. Only Defusal defenders can buy a kit ($400). The pistol stays available in slot 2. Replacing a primary gives no refund. Survivors keep their equipment and remaining armor; ammunition replenishes between rounds. A win pays $2,800 and a loss $1,900, up to $9,000. Enemy eliminations, plants and defuses pay $300 each. Eliminating a teammate costs $600 and killing the hostage costs $1,000.
+
+Both modes share a skill rank from Rookie to Colonel. Wins earn more points at higher difficulty; eliminations, assists and objective contributions offset losses. Every 100 points advances a tier. Leaving early does not count. The game keeps rank, stats, history, settings and match setup in `localStorage` on this browser and origin (`alpha-one-v1`). Existing profiles retain their rank and earlier results are counted as Rescue. Clearing site data resets everything. Private browsing may prevent persistence.
 
 ### Operations
 
-- **Blackridge** — temperate hydro facility with a spillway, elevated pipe bridges and morning light through the pines.
-- **Port Ember** — temperate freight terminal with rusted container lanes, a working waterfront skyline and sunset reflections on wet asphalt.
-- **Sunfall** — subtropical resort with tiled shopfronts, courtyard gardens, a palm-lined promenade and a marina.
+- **Blackridge** — temperate alpine waterworks. The tram depot opens onto the intake yard below an elevated pipe bridge and spillway.
+- **Port Ember** — temperate North Sea docks. A dispatch office connects the quay to the wet container lanes beneath the gantry cranes.
+- **Sunfall** — subtropical marina quarter. A produce market opens onto the palm-lined promenade, courtyard gardens and central fountain.
 
-Recruit, Pro and Specialist change the opponents' reaction delay, field of view, vision and hearing ranges, accuracy, recoil buildup and coordination. Squadmates use Pro tuning except on Recruit, where two of them are also recruits. Bots test view direction and unobstructed sight against map collision volumes. Sounds and reports are temporary position snapshots, not continuous tracking. Bots know the map and public objective state. They can split up, investigate, escort, seek shelter and converge on extraction. Decorative details like foliage are not solid obstacles.
+Recruit, Pro and Specialist change reaction delay, field of view, vision and hearing ranges, accuracy, recoil buildup and coordination. Squadmates use Pro tuning except on Recruit, where two are also recruits. Bots test view direction and height-aware sight against map collision volumes. Sounds and reports are temporary position snapshots, not continuous tracking. Bots split up, investigate, escort, recover a lost case and reassign objectives. Defenders do not know the opposing carrier's position or intended site. Decorative details like foliage are not solid obstacles.
+
+### Graphics
+
+The game always uses the highest supported rendering path. On WebGL 2 with floating-point render targets this includes 4096² sun shadows (up to the hardware limit), a filtered HDR sky probe, 70% planar reflections every frame, depth occlusion, shadowed haze, bloom and film grading. Intermediate buffers are capped at 1.6× pixel ratio and 4.2 megapixels; the HUD stays at browser resolution. Browsers without renderable floating-point textures use direct lighting, shadows, sky fill and ACES tone mapping. Software WebGL can be much slower than a hardware GPU.
 
 ## Development and verification
 
@@ -62,7 +66,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Alternatively set `CHROME_BIN` to the full path of an installed Chrome executable. The suite builds and serves production assets, opens each map, checks the active WebGL programs, and exercises shopping, aiming, movement, firing, the ten-player board, pause and graphics switching. A separate accelerated match runs through to the saved career page. The simulation tests cover all nine map/difficulty combinations. No network connection is needed to play after installation. Serve the built files at a web root, not via `file://`.
+Alternatively set `CHROME_BIN` to the full path of an installed Chrome executable. The suite serves production assets, runs both modes on all three maps and checks active WebGL programs, console errors, shopping, sprinting, crouching, aiming, slot changes, the ten-player board, pause, settings and Career. It advances the browser clock between inputs while running normal simulation ticks. A separate match plays through the round timers to a saved Career result. The simulation tests cover all 27 map/difficulty/role combinations. No network connection is needed to play after installation. Serve the built files at a web root, not via `file://`.
 
 ### Art pipeline
 
@@ -78,10 +82,11 @@ The surface generator uses seeded, tileable fields. Its color maps are sRGB; nor
 
 ### Architecture
 
-- `src/sim.js` — fixed 60 Hz simulation with injectable randomness, A* routing over a visibility graph, damage, economy and match states. `src/maps.js` supplies the shared collision and navigation layout.
-- `src/world.js`, `src/scenery.js`, `src/surfaces.js` — merged and instanced site geometry, signs, surface sets, road markings and a single reflected view shared by the puddles. Decorative skylines are separate from collision and bot navigation.
+- `src/sim.js` — fixed 60 Hz simulation with injectable randomness, perception, escort logic, damage and match states. `src/defusal.js` owns case possession, task assignment, interactions and the planted clock. `src/equipment.js` supplies the shared shop and inventory rules.
+- `src/maps.js`, `src/spatial.js` — shared collision and navigation layouts, sight tests and A* routing over a visibility graph. Interior walls, doors, counters and ceilings use the same layout as the renderer.
+- `src/world.js`, `src/buildings.js`, `src/scenery.js`, `src/surfaces.js` — merged and instanced site geometry, interiors, signs, surface sets, road markings and a single reflected view shared by puddles. Decorative skylines are separate from collision and bot navigation.
 - `src/lighting.js`, `src/post.js` — procedural HDR sky and PMREM probe, radius-filtered PCF sun shadows (Three.js r187's replacement for soft PCF), depth-based ambient occlusion and shadowed haze. The first-person layer joins the scene before selective HDR bloom, grading and a single ACES display transform.
-- `src/renderer.js`, `src/models.js`, `src/viewmodel*.js`, `src/view-motion.js` — interpolated actor poses, shared material atlases, articulated gloves and equipment, look inertia, spring recovery, transient lights and pooled effects. Camera animations are separate from the fixed-step game rules.
+- `src/renderer.js`, `src/models.js`, `src/actor-art.js`, `src/viewmodel*.js`, `src/view-motion.js` — interpolated human poses, shared material atlases, articulated gloves and equipment, look inertia, spring recovery, transient lights and pooled effects. Camera animations are separate from the fixed-step game rules.
 - `src/audio.js` — generated Web Audio effects with spatial panning. `src/main.js`, `src/ui.js`, `src/hud.js` and `src/profile.js` handle input, menus, scoring and storage.
 
 ## License
