@@ -1,191 +1,31 @@
-// World units are meters and seconds. The simulation has no browser, rendering,
-// or wall-clock dependencies; the caller supplies the tick and random stream.
-export const WEAPONS = {
-  arc: {
-    id: 'arc',
-    name: 'Arc-9',
-    price: 0,
-    mag: 12,
-    reserve: 48,
-    reload: 1.45,
-    interval: 0.25,
-    damage: 25,
-    spread: 0.006,
-  },
-  vektor: {
-    id: 'vektor',
-    name: 'Vektor',
-    price: 1400,
-    mag: 26,
-    reserve: 104,
-    reload: 1.85,
-    interval: 0.1,
-    damage: 19,
-    spread: 0.012,
-  },
-  atlas: {
-    id: 'atlas',
-    name: 'Atlas',
-    price: 2700,
-    mag: 24,
-    reserve: 96,
-    reload: 2.1,
-    interval: 0.14,
-    damage: 32,
-    spread: 0.007,
-  },
-};
-export const ARMOR_PRICE = 600;
+// Fixed 60 Hz rules, independent of the browser and rendering.
+import {
+  RADIUS,
+  angle,
+  bearing,
+  blockHit,
+  buildGraph,
+  clamp,
+  distance,
+  eyeHeight,
+  move,
+  passable,
+  point,
+  route,
+  sight,
+  walkable,
+} from './spatial.js';
+import { WEAPONS, purchase, restock, shop, switchSlot } from './equipment.js';
+import { Bomb } from './defusal.js';
+export { WEAPONS, ARMOR_PRICE } from './equipment.js';
+export { SITE_RADIUS } from './defusal.js';
+
+export const MODES = { rescue: 'Hostage Rescue', defusal: 'Bomb Defusal' };
+export const TEAMS = ['Allies', 'Hostiles'];
 export const EXIT_RADIUS = 3;
-const EYE = 1.6;
-const RADIUS = 0.32;
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const bearing = (a, b) => Math.atan2(b.x - a.x, a.z - b.z);
-const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const point = ({ x, z }) => ({ x, z });
+export const MOVE_SPEED = 4.8;
+export const SPRINT_SPEED = 6.65;
 const countdown = (value, dt) => (value - dt < 1e-8 ? 0 : value - dt);
-
-// Intersect a parametrized 3D segment with a solid block. For navigation use
-// dy=0, y=0 and expand the sides by the moving body's clearance.
-function blockHit(p, y, dx, dy, dz, b, margin = 0) {
-  const x = p.x - b.x,
-    z = p.z - b.z;
-  const w = b.w / 2 + margin,
-    d = b.d / 2 + margin;
-  let near = 0,
-    far = 1;
-  if (dx === 0) {
-    if (Math.abs(x) > w) return Infinity;
-  } else {
-    const t = -x / dx,
-      r = w / Math.abs(dx);
-    near = Math.max(near, t - r);
-    far = Math.min(far, t + r);
-    if (near > far) return Infinity;
-  }
-  if (dz === 0) {
-    if (Math.abs(z) > d) return Infinity;
-  } else {
-    const t = -z / dz,
-      r = d / Math.abs(dz);
-    near = Math.max(near, t - r);
-    far = Math.min(far, t + r);
-    if (near > far) return Infinity;
-  }
-  if (dy === 0) return y <= b.h ? near : Infinity;
-  const bottom = -y / dy,
-    top = (b.h - y) / dy;
-  near = Math.max(near, Math.min(bottom, top));
-  return near <= Math.min(far, Math.max(bottom, top)) ? near : Infinity;
-}
-
-function clear(map, a, b, margin = 0, y = 0) {
-  for (const wall of map.blocks) {
-    if (wall.h >= y && blockHit(a, y, b.x - a.x, 0, b.z - a.z, wall, margin) !== Infinity) return false;
-  }
-  return true;
-}
-
-function walkable(map, p) {
-  return (
-    p.x >= RADIUS &&
-    p.z >= RADIUS &&
-    p.x <= map.width - RADIUS &&
-    p.z <= map.depth - RADIUS &&
-    clear(map, p, p, RADIUS)
-  );
-}
-
-function move(map, p, dx, dz) {
-  // Resolve each axis separately so diagonal input slides along solid faces.
-  const x = p.x,
-    z = p.z;
-  for (const axis of ['x', 'z']) {
-    const other = axis === 'x' ? 'z' : 'x';
-    const delta = axis === 'x' ? dx : dz;
-    if (!delta) continue;
-    const bound = axis === 'x' ? map.width : map.depth;
-    let to = clamp(p[axis] + delta, RADIUS, bound - RADIUS);
-    for (const block of map.blocks) {
-      const w = block.w / 2 + RADIUS,
-        d = block.d / 2 + RADIUS;
-      if (Math.abs(p[other] - block[other]) >= (axis === 'x' ? d : w) - 1e-8) continue;
-      const half = axis === 'x' ? w : d;
-      if (delta > 0 && p[axis] <= block[axis] - half + 1e-8) to = Math.min(to, block[axis] - half);
-      if (delta < 0 && p[axis] >= block[axis] + half - 1e-8) to = Math.max(to, block[axis] + half);
-    }
-    p[axis] = to;
-  }
-  p.moving = Math.hypot(x - p.x, z - p.z) > 0.0001;
-}
-
-// Reuse a visibility graph of obstacle corners for every round, including
-// hostage travel. Each edge has clearance for a body, not just an eye ray.
-const passable = (map, a, b) => clear(map, a, b, RADIUS - 1e-6);
-function buildGraph(map) {
-  const nodes = [];
-  for (const b of map.blocks) {
-    for (const i of [-1, 1])
-      for (const j of [-1, 1]) {
-        const p = {
-          x: b.x + i * (b.w / 2 + RADIUS + 0.09),
-          z: b.z + j * (b.d / 2 + RADIUS + 0.09),
-          edges: [],
-        };
-        if (!walkable(map, p)) continue;
-        for (let k = 0; k < nodes.length; k++) {
-          const q = nodes[k];
-          if (passable(map, p, q)) {
-            const length = distance(p, q);
-            p.edges.push([k, length]);
-            q.edges.push([nodes.length, length]);
-          }
-        }
-        nodes.push(p);
-      }
-  }
-  return nodes;
-}
-
-// A* with virtual start/goal connections. Return plain waypoints so that no
-// path retains a reference to a moving target's future position.
-function route(map, nodes, start, goal) {
-  if (passable(map, start, goal)) return [point(goal)];
-  const n = nodes.length;
-  const cost = new Float64Array(n).fill(Infinity);
-  const rank = new Float64Array(n).fill(Infinity);
-  const parent = new Int32Array(n).fill(-1);
-  for (let i = 0; i < n; i++) {
-    if (passable(map, start, nodes[i])) {
-      cost[i] = distance(start, nodes[i]);
-      rank[i] = cost[i] + distance(nodes[i], goal);
-    }
-  }
-  while (true) {
-    let best = Infinity,
-      i = -1;
-    for (let j = 0; j < n; j++)
-      if (rank[j] < best) {
-        best = rank[j];
-        i = j;
-      }
-    if (i === -1) return [];
-    if (passable(map, nodes[i], goal)) {
-      const path = [point(goal)];
-      for (; i !== -1; i = parent[i]) path.push(point(nodes[i]));
-      return path.reverse();
-    }
-    rank[i] = Infinity;
-    for (const [j, length] of nodes[i].edges) {
-      if (cost[i] + length < cost[j]) {
-        parent[j] = i;
-        cost[j] = cost[i] + length;
-        rank[j] = cost[j] + distance(nodes[j], goal);
-      }
-    }
-  }
-}
 
 // Ranges, horizontal field of view (half angle), seconds, and angular noise.
 export const DIFFICULTIES = [
@@ -223,35 +63,16 @@ export const DIFFICULTIES = [
     replan: 0.32,
   },
 ];
-const names = ['You', 'Echo', 'Nova', 'Flint', 'Vale', 'Rook', 'Sable', 'Hex', 'Onyx', 'Dusk'];
+const names = ['You', 'Reyes', 'Grant', 'Walker', 'Chen', 'Keller', 'Voss', 'Rossi', 'Silva', 'Pace'];
 const ROUND_SECONDS = 105;
 
-function equip(a, id) {
-  const { mag, reserve } = WEAPONS[id];
-  Object.assign(a, { weapon: id, ammo: mag, reserve, reload: 0, cooldown: 0, recoil: 0 });
-}
-
-function purchase(a, id) {
-  if (id === 'armor') {
-    if (a.armor >= 100 || a.money < ARMOR_PRICE) return false;
-    a.armor = 100;
-    a.money -= ARMOR_PRICE;
-  } else {
-    if (!Object.hasOwn(WEAPONS, id) || id === a.weapon || a.money < WEAPONS[id].price) return false;
-    a.money -= WEAPONS[id].price;
-    equip(a, id);
-  }
-  return true;
-}
-
-function shop(a) {
-  if (a.weapon !== 'atlas' && a.money >= WEAPONS.atlas.price) purchase(a, 'atlas');
-  if (a.weapon === 'arc') purchase(a, 'vektor');
-  if (a.armor < 60) purchase(a, 'armor');
+export function dispersion(a) {
+  const base = WEAPONS[a.weapon].spread * (a.aim ? 0.45 : 1) + (a.moving ? 0.009 : 0);
+  return (base + a.recoil) * (1 - 0.34 * a.crouch);
 }
 
 // Hit a vertical cylinder, clipping by both its horizontal circle and height.
-function bodyHit(p, dx, dy, dz, target, low, high, radius) {
+function bodyHit(p, y, dx, dy, dz, target, low, high, radius) {
   const x = target.x - p.x,
     z = target.z - p.z;
   const size = dx * dx + dz * dz;
@@ -263,10 +84,10 @@ function bodyHit(p, dx, dy, dz, target, low, high, radius) {
   let near = Math.max(0, (along - span) / size),
     far = (along + span) / size;
   if (dy === 0) {
-    if (EYE < low || EYE > high) return Infinity;
+    if (y < low || y > high) return Infinity;
   } else {
-    const a = (low - EYE) / dy,
-      b = (high - EYE) / dy;
+    const a = (low - y) / dy,
+      b = (high - y) / dy;
     near = Math.max(near, Math.min(a, b));
     far = Math.min(far, Math.max(a, b));
   }
@@ -274,8 +95,11 @@ function bodyHit(p, dx, dy, dz, target, low, high, radius) {
 }
 
 export class Match {
-  constructor(map, difficultyIndex = 1, rng = Math.random) {
+  constructor(map, difficultyIndex = 1, rng = Math.random, { mode = 'rescue', role = 'defend' } = {}) {
     this.map = map;
+    this.mode = mode;
+    this.role = mode === 'rescue' ? 'rescue' : role;
+    this.attackers = this.role === 'defend' ? 1 : 0;
     this.difficulty = difficultyIndex;
     this.rng = rng;
     this.graph = buildGraph(map);
@@ -290,8 +114,10 @@ export class Match {
       kills: 0,
       deaths: 0,
       assists: 0,
-      skill:
-        id < 5 ? DIFFICULTIES[difficultyIndex === 0 && id >= 3 ? 0 : 1] : DIFFICULTIES[difficultyIndex],
+      rescues: 0,
+      plants: 0,
+      defuses: 0,
+      skill: id < 5 ? DIFFICULTIES[difficultyIndex === 0 && id >= 3 ? 0 : 1] : DIFFICULTIES[difficultyIndex],
     }));
     this.player = this.agents[0];
     this.startRound();
@@ -304,24 +130,32 @@ export class Match {
     this.winner = null;
     this.reason = '';
     this.view = this.player;
-    this.hostage = {
-      ...point(this.map.hostage),
-      hp: 100,
-      leader: null,
-      moving: false,
-      path: [],
-      replan: 0,
-    };
+    this.bomb = this.mode === 'defusal' ? new Bomb(this) : null;
+    this.hostage = this.bomb
+      ? null
+      : {
+          ...point(this.map.hostage),
+          hp: 100,
+          leader: null,
+          moving: false,
+          path: [],
+          replan: 0,
+        };
+    this.bodies = this.hostage ? [...this.agents, this.hostage] : this.agents;
     for (const a of this.agents) {
-      if (!a.alive) a.armor = 0;
-      equip(a, a.alive ? a.weapon : 'arc');
+      const attacking = a.team === this.attackers;
+      restock(a, !!this.bomb && !attacking);
       Object.assign(a, {
-        ...(a.team ? this.map.enemySpawn : this.map.spawn)[a.id % 5],
-        yaw: a.team ? Math.PI : 0,
+        ...(attacking ? this.map.spawn : this.map.enemySpawn)[a.id % 5],
+        yaw: attacking ? 0 : Math.PI,
         pitch: 0,
         alive: true,
         hp: 100,
         moving: false,
+        crouch: 0,
+        sprint: false,
+        pendingShot: false,
+        acting: false,
         aim: false,
         flash: 0,
         attackers: new Set(),
@@ -372,10 +206,11 @@ export class Match {
     this.timer = this.phase === 'over' ? 0 : 5;
     for (const a of this.agents) {
       a.money = Math.min(9000, a.money + (a.team === winner ? 2800 : 1900));
-      a.moving = a.aim = false;
+      a.moving = a.aim = a.sprint = a.acting = false;
       a.flash = 0;
     }
-    this.hostage.moving = false;
+    if (this.hostage) this.hostage.moving = false;
+    if (this.bomb?.user) this.bomb.cancel(this.bomb.user);
     this.events.push({ type: 'round', winner, reason });
   }
 
@@ -386,7 +221,7 @@ export class Match {
   }
 
   updateTimers(a, dt) {
-    for (const key of ['cooldown', 'flash', 'footstep', 'report', 'reaction'])
+    for (const key of ['cooldown', 'flash', 'footstep', 'report', 'reaction', 'ready'])
       a[key] = countdown(a[key], dt);
     a.recoil = Math.max(0, a.recoil - dt * 0.044);
     if (a.reload > 0) {
@@ -402,34 +237,48 @@ export class Match {
 
   trace(a, yaw, pitch) {
     const { width, depth, blocks } = this.map;
+    const y = eyeHeight(a);
     const range = Math.hypot(width, depth) * 2;
     const dx = range * Math.sin(yaw) * Math.cos(pitch),
       dy = range * Math.sin(pitch),
       dz = -range * Math.cos(yaw) * Math.cos(pitch);
     let t = Math.min(
       1,
-      dy < 0 ? -EYE / dy : Infinity,
+      dy < 0 ? -y / dy : Infinity,
       dx > 0 ? (width - a.x) / dx : dx < 0 ? -a.x / dx : Infinity,
       dz > 0 ? (depth - a.z) / dz : dz < 0 ? -a.z / dz : Infinity,
     );
-    for (const block of blocks) t = Math.min(t, blockHit(a, EYE, dx, dy, dz, block));
+    for (const block of blocks) t = Math.min(t, blockHit(a, y, dx, dy, dz, block));
+    if (dy > 0 && this.map.ceilings) {
+      for (const roof of this.map.ceilings) {
+        const at = (roof.y - y) / dy;
+        if (
+          at < t &&
+          at >= 0 &&
+          Math.abs(a.x + at * dx - roof.x) <= roof.w / 2 &&
+          Math.abs(a.z + at * dz - roof.z) <= roof.d / 2
+        )
+          t = at;
+      }
+    }
     let target = null,
       head = false;
-    for (const b of [...this.agents, this.hostage]) {
+    for (const b of this.bodies) {
       if (b === a || b.hp <= 0) continue;
-      const body = bodyHit(a, dx, dy, dz, b, 0, 1.46, RADIUS);
-      const top = bodyHit(a, dx, dy, dz, b, 1.46, 1.8, 0.21);
+      const eye = eyeHeight(b);
+      const body = bodyHit(a, y, dx, dy, dz, b, 0, eye - 0.14, RADIUS);
+      const top = bodyHit(a, y, dx, dy, dz, b, eye - 0.14, eye + 0.2, 0.21);
       if (Math.min(body, top) < t) {
         t = Math.min(body, top);
         target = b;
         head = top < body;
       }
     }
-    return { target, head, x: a.x + dx * t, y: EYE + dy * t, z: a.z + dz * t };
+    return { target, head, x: a.x + dx * t, y: y + dy * t, z: a.z + dz * t };
   }
 
   fire(a) {
-    if (a.cooldown || a.reload) return;
+    if (a.cooldown || a.reload || a.sprint || a.ready || a.acting) return;
     if (!a.ammo) return this.beginReload(a);
     const bot = a !== this.player;
     const weapon = WEAPONS[a.weapon];
@@ -437,19 +286,15 @@ export class Match {
       const { target } = this.trace(a, a.yaw, a.pitch);
       if (!target || target.team === a.team || target === this.hostage) return;
     }
-    const spread =
-      weapon.spread * (a.aim ? 0.45 : 1) +
-      (a.moving ? 0.009 : 0) +
-      a.recoil +
-      (bot ? a.skill.spread : 0);
+    const spread = dispersion(a) + (bot ? a.skill.spread : 0);
     const yaw = a.yaw + (this.rng() * 2 - 1) * spread;
     const pitch = a.pitch + (this.rng() * 2 - 1) * spread + a.recoil * 0.65;
     const hit = this.trace(a, yaw, pitch);
-    if (bot && hit.target === this.hostage) return;
+    if (bot && this.hostage && hit.target === this.hostage) return;
     a.ammo--;
     a.cooldown = weapon.interval;
     a.flash = 0.065;
-    a.recoil = Math.min(0.05, a.recoil + 0.009 * (bot ? a.skill.recoil : 1));
+    a.recoil = Math.min(0.05, a.recoil + weapon.kick * (bot ? a.skill.recoil : 1));
     if (bot && ++a.burst >= 4) {
       a.burst = 0;
       a.cooldown += 0.25 + a.skill.reaction * 0.5;
@@ -476,9 +321,10 @@ export class Match {
       a.money = Math.max(0, a.money - 1000);
       return;
     }
-    b.alive = b.moving = b.aim = false;
+    b.alive = b.moving = b.aim = b.sprint = false;
     b.deaths++;
-    if (this.hostage.leader === b) this.hostage.leader = null;
+    if (this.hostage?.leader === b) this.hostage.leader = null;
+    this.bomb?.onElimination(b, this.events);
     if (a.team === b.team) {
       a.money = Math.max(0, a.money - 600);
     } else {
@@ -496,7 +342,7 @@ export class Match {
 
   canLead(a) {
     const h = this.hostage;
-    return a.alive && h.hp > 0 && !h.leader && distance(a, h) <= 2.2 && passable(this.map, a, h);
+    return !!h && a.alive && h.hp > 0 && !h.leader && distance(a, h) <= 2.2 && passable(this.map, a, h);
   }
 
   recruit(a) {
@@ -507,21 +353,52 @@ export class Match {
 
   control(dt, input) {
     const a = this.player;
-    a.aim = !!input.aim;
     const forward = input.forward || 0,
       right = input.right || 0;
-    const speed =
-      ((input.walk ? 1.95 : a.aim ? 2.65 : 4.8) * dt) / Math.max(1, Math.hypot(forward, right));
+    a.crouch = clamp(a.crouch + (input.crouch ? 1 : -1) * dt * 6, 0, 1);
+    if (this.bomb) {
+      if (
+        input.use &&
+        !forward &&
+        !right &&
+        !input.fire &&
+        !input.reload &&
+        !input.slot &&
+        this.bomb.use(this, a, dt)
+      )
+        return;
+      this.bomb.cancel(a);
+    }
+    if (input.slot) switchSlot(a, input.slot);
+    if (input.reload) this.beginReload(a);
+    // Buffer taps during the short raise from sprint, not during a reload.
+    if (input.fire && a.ready && !a.reload) a.pendingShot = true;
+    const sprint =
+      input.sprint &&
+      !a.crouch &&
+      !input.aim &&
+      !input.fire &&
+      !a.pendingShot &&
+      !a.cooldown &&
+      !a.reload &&
+      (!a.ready || a.sprint);
+    const pace = a.crouch ? 2.25 : sprint ? SPRINT_SPEED : input.aim ? 2.65 : MOVE_SPEED;
+    const speed = (pace * dt) / Math.max(1, Math.hypot(forward, right));
     const sin = Math.sin(a.yaw),
       cos = Math.cos(a.yaw);
     move(this.map, a, (forward * sin + right * cos) * speed, (-forward * cos + right * sin) * speed);
-    if (a.moving && !input.walk && !a.footstep) {
-      this.noise(a, 0.42);
-      a.footstep = 0.36;
+    a.sprint = !!sprint && a.moving;
+    if (a.sprint) a.ready = 0.18;
+    a.aim = !!input.aim && !a.reload && !a.ready;
+    if (a.moving && !a.footstep) {
+      this.noise(a, a.sprint ? 0.72 : 0.42);
+      a.footstep = a.sprint ? 0.27 : a.crouch ? 0.48 : 0.36;
     }
     if (input.use && this.canRescue) this.recruit(a);
-    if (input.reload) this.beginReload(a);
-    if (input.fire) this.fire(a);
+    if (!a.ready && (input.fire || a.pendingShot)) {
+      a.pendingShot = false;
+      this.fire(a);
+    }
   }
 
   // A noise or teammate report is a short-lived position, never a target
@@ -531,7 +408,7 @@ export class Match {
       if (!a.alive || a.team === source.team || a === this.player || a.target) continue;
       const range = a.skill.hearing * volume;
       if (distance(a, source) > range) continue;
-      if (!clear(this.map, a, source, 0, EYE) && distance(a, source) > range * 0.55) continue;
+      if (!sight(this.map, a, source) && distance(a, source) > range * 0.55) continue;
       a.memory = { ...point(source), ttl: 2 };
     }
   }
@@ -541,7 +418,7 @@ export class Match {
       b.alive &&
       distance(a, b) <= a.skill.vision &&
       Math.abs(angle(bearing(a, b) - a.yaw)) <= a.skill.fov &&
-      clear(this.map, a, b, 0, EYE)
+      sight(this.map, a, b)
     );
   }
 
@@ -597,11 +474,12 @@ export class Match {
   }
 
   destination(a, dt) {
-    const { hostage: h, map } = this;
-    if (h.leader === a) return map.exit;
+    const { hostage: h, map, bomb } = this;
+    if (h?.leader === a) return map.exit;
+    if (bomb && (a === bomb.carrier || a === bomb.assignee)) return bomb.destination(this, a, dt);
     // One squadmate commits to the objective, even when new reports arrive.
     // Give the player first opportunity and automatically replace a lost escort.
-    if (!a.team && !h.leader && (!this.player.alive || this.timer < ROUND_SECONDS - 13)) {
+    if (h && !a.team && !h.leader && (!this.player.alive || this.timer < ROUND_SECONDS - 13)) {
       const leader = this.agents.find((b) => b !== this.player && !b.team && b.alive);
       if (a === leader) {
         if (this.canLead(a)) {
@@ -616,6 +494,7 @@ export class Match {
       delete a.memory.via;
     }
     if (a.memory && distance(a, a.memory) > 0.6) return a.memory;
+    if (bomb) return bomb.destination(this, a, dt);
     // The escort alarm exposes the objective state, not the player's position.
     if (h.leader && a.team) return map.exit;
     if ((a.patrolling -= dt) <= 0) {
@@ -662,7 +541,7 @@ export class Match {
     for (const node of this.graph) {
       const gap = distance(node, a);
       if (gap >= best || !passable(this.map, a, node)) continue;
-      if (clear(this.map, node, a.memory, 0, EYE)) continue;
+      if (sight(this.map, node, a.memory)) continue;
       best = gap;
       a.shelter = point(node);
     }
@@ -680,13 +559,20 @@ export class Match {
     }
     this.perceive(a, dt);
     const b = a.target;
+    const assigned = this.bomb && (a === this.bomb.carrier || a === this.bomb.assignee);
+    if (assigned && this.bomb.use(this, a, dt)) return;
     a.aim = !!b;
+    a.sprint = false;
+    a.pitch = 0;
     let look;
     if (!a.reload) a.shelter = null;
-    if (this.hostage.leader === a) {
+    if (assigned) {
+      const goal = this.destination(a, dt);
+      this.navigate(a, goal, dt, b ? 2.55 : 4, 0.4, a.skill.replan);
+      look = b || a.path[0] || goal;
+    } else if (this.hostage?.leader === a) {
       this.navigate(a, this.map.exit, dt, 3.5, 0.4, a.skill.replan);
       look = b || a.path[0] || this.map.exit;
-      a.pitch = 0;
     } else if (a.shelter) {
       this.navigate(a, a.shelter, dt, 3.4, 0.15, 0.3);
       look = a.memory || a.shelter;
@@ -696,13 +582,16 @@ export class Match {
       const side = Math.sin(2 * this.timer + a.id) > 0 ? 1 : -1;
       const stride = side * dt * (a.reaction ? 1.2 : 0.6);
       move(this.map, a, Math.cos(a.yaw) * stride, Math.sin(a.yaw) * stride);
-      const pitch = -Math.atan2(0.38, distance(a, b));
-      a.pitch = this.trace(a, bearing(a, b), pitch).target === b ? pitch : 0;
     } else {
       const goal = this.destination(a, dt);
       this.navigate(a, goal, dt, 3.1, 0.48, a.skill.replan);
-      look = a.memory || a.path[0] || (a.team ? this.map.exit : this.map.hostage);
-      a.pitch = 0;
+      look = a.memory || a.path[0] || (a.team === this.attackers ? this.map.hostage : this.map.exit);
+    }
+    if (b) {
+      const height = eyeHeight(b) - eyeHeight(a);
+      const gap = distance(a, b);
+      const pitch = Math.atan2(height - 0.38, gap);
+      a.pitch = this.trace(a, bearing(a, b), pitch).target === b ? pitch : Math.atan2(height, gap);
     }
     const turn = 4.5 * dt;
     const delta = angle(bearing(a, look) - a.yaw);
@@ -711,6 +600,7 @@ export class Match {
       this.noise(a, 0.42);
       a.footstep = 0.4;
     }
+    if (!a.ammo && !a.reserve && a.backup?.ammo) switchSlot(a, a.weapon === 'pistol' ? 1 : 2);
     if (!a.reload && (!a.ammo || (!b && a.ammo < WEAPONS[a.weapon].mag / 2))) {
       this.beginReload(a);
       if (a.reload && a.memory && a.skill.cooperation) this.findShelter(a);
@@ -734,21 +624,33 @@ export class Match {
       if (!this.timer) this.skipBuy();
       return;
     }
-    if (!this.timer) return this.finish(1, 'Time expired');
+    if (!this.timer) {
+      if (this.bomb?.site) return this.finish(this.attackers, 'Bomb detonated');
+      return this.finish(1 - this.attackers, 'Time expired');
+    }
     const h = this.hostage;
+    this.bomb?.assign(this);
     for (const a of this.agents) {
       if (!a.alive) continue;
       this.updateTimers(a, dt);
+      this.bomb?.collect(a, this.events);
       if (a === this.player) this.control(dt, input);
       else this.bot(a, dt);
-      if (!h.hp) return this.finish(a.team === 0 ? 1 : 0, 'Hostage killed');
-      if (!this.agents.some((b) => b.team !== a.team && b.alive))
+      if (this.phase !== 'live') return;
+      if (h && !h.hp) return this.finish(1 - a.team, 'Hostage killed');
+      // Once planted, eliminating the attackers does not stop the clock.
+      if (
+        (!this.bomb?.site || a.team === this.attackers) &&
+        !this.agents.some((b) => b.team !== a.team && b.alive)
+      )
         return this.finish(a.team, 'Team eliminated');
     }
+    if (!h) return;
     h.moving = false;
     if (h.leader) {
       this.navigate(h, h.leader, dt, 4.35, 1.05, 0.16);
       if (distance(h, this.map.exit) <= EXIT_RADIUS && passable(this.map, h, this.map.exit)) {
+        h.leader.rescues++;
         this.finish(0, 'Hostage rescued');
       }
     }
