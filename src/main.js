@@ -17,6 +17,27 @@ const profile = load(),
   sound = new Sound(profile);
 const keys = new Set();
 const presses = new Set();
+const playKeys = new Set([
+  'KeyW',
+  'KeyA',
+  'KeyS',
+  'KeyD',
+  'KeyC',
+  'KeyE',
+  'KeyR',
+  'ShiftLeft',
+  'ShiftRight',
+  'ControlLeft',
+  'ControlRight',
+  'ArrowUp',
+  'ArrowRight',
+  'ArrowDown',
+  'ArrowLeft',
+  'Digit1',
+  'Digit2',
+  'Space',
+  'Tab',
+]);
 let match,
   graphics,
   hud,
@@ -162,7 +183,7 @@ function frame(now) {
         sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
         crouch: keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight'),
         slot: presses.has('Digit1') ? 1 : presses.has('Digit2') ? 2 : 0,
-        fire: firing || tap || keys.has('Space'),
+        fire: firing || tap || keys.has('Space') || presses.has('Space'),
         aim: aiming,
         reload: keys.has('KeyR') || presses.has('KeyR'),
         use: keys.has('KeyE') || presses.has('KeyE'),
@@ -292,17 +313,17 @@ function look(x, y) {
   graphics.motion.look(x * scale, y * scale);
 }
 window.addEventListener('keydown', (e) => {
-  if (loading || !match || $('modal').open || match.phase === 'over') return;
-  if (playing() && !e.metaKey && !e.altKey) e.preventDefault();
-  if (e.repeat) return;
+  if (loading || !match || $('modal').open || match.phase === 'over' || e.altKey || e.metaKey) return;
   if (e.code === 'Escape' || e.code === 'KeyP') {
-    pause();
+    e.preventDefault();
+    if (!e.repeat) pause();
     return;
   }
-  if (playing()) {
-    keys.add(e.code);
-    presses.add(e.code);
-  }
+  if (!playing() || !playKeys.has(e.code)) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  keys.add(e.code);
+  presses.add(e.code);
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => {

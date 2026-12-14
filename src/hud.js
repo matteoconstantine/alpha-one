@@ -113,7 +113,8 @@ function objective(match) {
     label = bomb.team === view.team ? 'Plant' : 'Defend';
     goals = map.sites;
   }
-  const title = label + goals.map((g) => `<i>↑</i>${g.id ?? ''} ${Math.round(distance(view, g))} m`).join('');
+  const title =
+    label + goals.map((g) => `<i>↑</i>${g.name ?? g.id ?? ''} ${Math.round(distance(view, g))} m`).join('');
   if (el.dataset.label !== title) {
     el.dataset.label = title;
     el.innerHTML = title;

@@ -189,6 +189,17 @@ for (const [map, name] of ['Blackridge', 'Port Ember', 'Sunfall'].entries()) {
       await page.clock.fastForward(340);
       await expect(page.locator('#weapon')).toHaveText('Compact SMG');
       await expect(page.locator('#mag')).toHaveText('28');
+      if (role === 'attack') {
+        await page.keyboard.press('Space');
+        await page.clock.fastForward(120);
+        await expect(page.locator('#mag')).toHaveText('27');
+        await page.keyboard.press('r');
+        await page.clock.fastForward(1000);
+        await expect(page.locator('#prompt')).toHaveText('Reloading');
+        await page.clock.fastForward(950);
+        await expect(page.locator('#mag')).toHaveText('30');
+        await expect(page.locator('#reserve')).toContainText('87');
+      }
       await checkFrame(page);
       await page.keyboard.press('p');
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
