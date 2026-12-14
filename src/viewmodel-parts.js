@@ -3,25 +3,22 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const { abs, sin, cos, PI, max } = Math;
-const finishes = ['paint', 'metal', 'polymer', 'cloth', 'grip', 'weave', 'leather', 'glass'];
-// These swatches are converted to linear light for the HDR overlay.
-const lights = [0xff811c, 0xbdff46, 0x29edff, 0xff5335];
-const labels = [
-  'ARC–9',
-  'VEKTOR',
-  'ATLAS',
-  'A1',
-  'RESCUE',
-  '///',
-  'CIVIL',
-  'A // 01',
-  '09',
-  'serial',
-  'hatch',
-  'seam',
-  'mesh',
-  'chevron',
+const finishes = [
+  'paint',
+  'metal',
+  'polymer',
+  'cloth',
+  'grip',
+  'weave',
+  'leather',
+  'glass',
+  'walnut',
+  'oxide',
+  'suede',
+  'canvas',
 ];
+const labels = ['mesh', 'seam', 'A1', 'ALLIES', 'CIVIL'];
+const decalY = 3 * 256;
 
 export function texture(paint, size = 1024) {
   if (typeof document === 'undefined') return null;
@@ -34,21 +31,14 @@ export function texture(paint, size = 1024) {
   return map;
 }
 
-function decals(ctx, random) {
-  ctx.fillStyle = '#11161b';
-  ctx.fillRect(0, 512, 1024, 512);
+function decals(ctx) {
+  ctx.fillStyle = '#1b1b17';
+  ctx.fillRect(0, decalY, 1024, 256);
   for (const [i, text] of labels.entries()) {
     ctx.save();
-    ctx.translate((i % 4) * 256, 576 + Math.floor(i / 4) * 96);
-    ctx.fillStyle = '#f7faf8';
-    if (text === 'serial') {
-      for (let x = 10; x < 245; x += 4) ctx.fillRect(x, 12, 1 + random() * 3, 40);
-      ctx.font = 'bold 21px monospace';
-      ctx.fillText('A1  /  KX-04  •  71', 11, 79);
-    } else if (text === 'hatch') {
-      ctx.transform(1, 0, -0.55, 1, 0, 0);
-      for (let x = 0; x < 300; x += 39) ctx.fillRect(x, 9, 20, 78);
-    } else if (text === 'seam') {
+    ctx.translate((i % 4) * 256, decalY + 16 + Math.floor(i / 4) * 128);
+    ctx.fillStyle = '#eeeadd';
+    if (text === 'seam') {
       for (let y = 0; y < 2; y++) {
         for (let x = 9; x < 245; x += 19) ctx.fillRect(x, 12 + y * 65, 13, 7);
       }
@@ -57,25 +47,10 @@ function decals(ctx, random) {
       for (let y = 10; y < 90; y += 12) {
         for (let x = 12; x < 244; x += 12) ctx.fillRect(x, y, 5, 5);
       }
-    } else if (text === 'chevron') {
-      ctx.lineWidth = 15;
-      ctx.strokeStyle = 'white';
-      for (let x = 24; x <= 200; x += 55) {
-        ctx.beginPath();
-        ctx.moveTo(x, 16);
-        ctx.lineTo(x + 32, 48);
-        ctx.lineTo(x, 80);
-        ctx.stroke();
-      }
     } else {
       ctx.textAlign = 'center';
       ctx.font = '900 72px sans-serif';
-      if (i < 3) {
-        ctx.font = 'bold 18px monospace';
-        ctx.fillText('A L P H A    /    0 1', 128, 81);
-        ctx.font = '900 italic 58px sans-serif';
-      }
-      ctx.fillText(text, 128, i < 3 ? 54 : 74, 224);
+      ctx.fillText(text, 128, 74, 224);
     }
     ctx.restore();
   }
@@ -92,8 +67,8 @@ function dataMap(data, size) {
   return map;
 }
 
-// Every opaque part uses the same three high-resolution maps and a tiny
-// emission palette. Top 4x2 cells: material samples. Below: lights and decals.
+// The people and close-up props share a single, entirely lit surface. Three
+// rows of material swatches and one of cloth patches, in the same UV space.
 function surface() {
   if (typeof document === 'undefined') return new T.MeshStandardMaterial({ vertexColors: true });
   const size = 1024;
@@ -102,9 +77,9 @@ function surface() {
   let seed = 761;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const map = texture((ctx) => {
-    const relief = new Float32Array((size * size) / 2 + size * 2);
-    const image = ctx.createImageData(size, size / 2);
-    for (let y = 0; y < size / 2; ++y) {
+    const relief = new Float32Array(size * (decalY + 2));
+    const image = ctx.createImageData(size, decalY);
+    for (let y = 0; y < decalY; ++y) {
       const brush = (random() - 0.5) * 18;
       for (let x = 0; x < size; ++x) {
         const p = x + y * size,
@@ -115,34 +90,34 @@ function surface() {
           rough = 109 + speck * 37,
           metal = 42,
           height = grain * 11;
-        switch (Math.floor(x / 256) + (y >= 256 ? 4 : 0)) {
-          case 1: // Directional satin brushing
+        const finish = finishes[(x >> 8) + (y >> 8) * 4];
+        switch (finish) {
+          case 'metal': // Directional satin brushing
             tone = 221 + brush + grain * 31;
-            height = brush * 0.95 + grain * 6;
-            metal = 212;
-            rough = 83 + brush * 2.2 + speck * 38;
+            height = brush * 0.55 + grain * 6;
+            metal = 193;
+            rough = 101 + brush * 2.2 + speck * 38;
             break;
-          case 2:
-          case 6: // Stippled polymer / soft hide
+          case 'polymer':
+          case 'leather':
             tone = 224 + grain * 42 + speck * 12;
-            height = grain * (y < 256 ? 27 : 42);
+            height = grain * (finish === 'leather' ? 33 : 23);
             metal = 9;
-            rough = (y < 256 ? 146 : 175) + speck * 46;
+            rough = (finish === 'leather' ? 165 : 148) + speck * 46;
             break;
-          case 3: // Ripstop
-          case 5: {
-            // Herringbone composite
-            const fabric = y < 256;
-            const thread = fabric
-              ? sin(x * 1.05) * cos(y * 1.05) - (x % 40 < 2 || y % 40 < 2 ? 0.65 : 0)
-              : sin((x + ((x >> 3) % 2 ? y : -y)) * 0.79);
-            height = thread * (fabric ? 19 : 10) + grain * 14;
-            tone = 215 + thread * (fabric ? 24 : 13) + grain * 37;
-            metal = fabric ? 0 : 65;
-            rough = (fabric ? 205 : 128) + thread * 14;
+          case 'cloth':
+          case 'weave': {
+            const thread =
+              finish === 'cloth'
+                ? sin(x * 1.05) * cos(y * 1.05) - (x % 40 < 2 || y % 40 < 2 ? 0.65 : 0)
+                : sin((x + ((x >> 3) % 2 ? y : -y)) * 0.79);
+            height = thread * 13 + grain * 14;
+            tone = 215 + thread * 19 + grain * 37;
+            metal = 0;
+            rough = 205 + thread * 14;
             break;
           }
-          case 4: {
+          case 'grip': {
             const a = ((x + ((y >> 3) % 2) * 4) % 8) - 4,
               b = (y % 8) - 4;
             const pad = Math.min(1, max(0, (11 - a * a - b * b) / 6));
@@ -152,12 +127,35 @@ function surface() {
             rough = 178 - pad * 24;
             break;
           }
-          case 7:
+          case 'glass':
             height = 0;
             tone = 240 + brush * 0.15;
             metal = 153;
             rough = 34;
             break;
+          case 'walnut': {
+            // Distort the long grain around darker knots in the timber.
+            const flow = y + 4 * sin(x * 0.033 + y * 0.049) + sin(x * 0.118 + y * 0.127);
+            const fiber = sin(flow * 0.47 + 3 * sin(flow * 0.13)) + 0.45 * sin(flow * 1.81);
+            tone = 194 + fiber * 27 + 19 * cos(flow * 0.19) + grain * 37;
+            height = fiber * 5 + grain * 8;
+            metal = 0;
+            rough = 137 + fiber * 9 + speck * 41;
+            break;
+          }
+          case 'oxide':
+          case 'suede':
+          case 'canvas': {
+            // Soft rubbed patches appear in the gloss as well as the dye.
+            const aged = sin(0.17 * x + sin(y * 0.29)) * cos(0.19 * y) + sin(x * 0.065 + y * 0.041);
+            const stitch = finish === 'canvas' ? cos(x * 1.9) * sin(y * 1.5) : 0;
+            const hard = finish === 'oxide';
+            tone = 215 + 15 * aged + 30 * stitch + grain * (hard ? 44 : 61);
+            height = hard ? brush * 0.48 + grain * 12 : grain * 29 + stitch * 15;
+            metal = hard ? 148 + aged * 22 : 0;
+            rough = (hard ? 132 : 211) - aged * 18 + speck * 51;
+            break;
+          }
         }
         relief[p + size] = height;
         image.data[i] = image.data[i + 1] = image.data[i + 2] = tone;
@@ -169,33 +167,28 @@ function surface() {
     for (let p = 0; p < size * size; p++) {
       const i = p * 4,
         j = p + size;
-      const plain = p >= (size * size) / 2;
-      if (plain) orm[i + 1] = 134;
+      const plain = p >= size * decalY;
+      if (plain) orm[i + 1] = 201;
       normals[i] = plain ? 128 : 128 + relief[j - 1] - relief[j + 1];
       normals[i + 1] = plain ? 128 : 128 + relief[j + size] - relief[j - size];
       normals[i + 2] = normals[i + 3] = orm[i + 3] = 255;
     }
     ctx.putImageData(image, 0, 0);
     // Broken hairlines and scattered paint chips, deterministic across rounds.
-    for (let i = 0; i < 530; i++) {
-      const x = random() * 760,
-        y = random() * 256;
-      ctx.strokeStyle = i % 2 ? '#ffffff88' : '#23252b42';
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + random() ** 5 * 36 + 1, y + (random() - 0.5) * 4);
-      ctx.stroke();
+    for (const sample of [0, 1, 2, 6, 8, 9, 10]) {
+      for (let i = 0; i < 230; i++) {
+        const x = (sample % 4) * 256 + random() * 240;
+        const y = Math.floor(sample / 4) * 256 + random() * 256;
+        ctx.strokeStyle = i % 3 ? '#ffffff8c' : '#28201966';
+        ctx.lineWidth = random() * 1.6 + 0.3;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + random() ** 5 * 22 + 1, y + (random() - 0.5) * 7);
+        ctx.stroke();
+      }
     }
-    decals(ctx, random);
+    decals(ctx);
   }, size);
-  const emission = new Uint8Array(8 * 16 * 4);
-  lights.forEach((hex, i) => {
-    const c = new T.Color(hex);
-    emission.set([c.r * 255, c.g * 255, c.b * 255, 255], 4 * (8 * 8 + i));
-  });
-  const emissiveMap = new T.DataTexture(emission, 8, 16);
-  emissiveMap.flipY = true;
-  emissiveMap.needsUpdate = true;
   const packed = dataMap(new Uint8Array(orm.buffer), size);
   return new T.MeshStandardMaterial({
     vertexColors: true,
@@ -205,9 +198,6 @@ function surface() {
     metalnessMap: packed,
     roughnessMap: packed,
     normalMap: dataMap(new Uint8Array(normals.buffer), size),
-    emissiveMap,
-    emissive: 0xffffff,
-    emissiveIntensity: 1.8,
   });
 }
 
@@ -246,8 +236,13 @@ export function batch(parent, close = false) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry;
     const { position, normal, uv } = g.attributes;
     const [hex, kind] = Array.isArray(tint) ? tint : [tint, cloth ? 'cloth' : 'paint'];
-    const sample = finishes.indexOf(kind);
-    const light = lights.indexOf(hex);
+    const sample = max(0, finishes.indexOf(kind));
+    const metal = kind === 'metal' || kind === 'oxide';
+    const wrap =
+      geometry.type === 'LatheGeometry' ||
+      geometry.type === 'CylinderGeometry' ||
+      geometry.type === 'TubeGeometry' ||
+      geometry.type === 'SphereGeometry';
     const ink = new T.Color(hex);
     const colors = new Float32Array(position.count * 3);
     g.computeBoundingBox();
@@ -261,7 +256,7 @@ export function batch(parent, close = false) {
         ny = abs(normal.getY(i)),
         nz = abs(normal.getZ(i));
       const edge = 1 - max(nx, ny, nz);
-      const relief = kind === 'cloth' || kind === 'leather' || kind === 'grip' ? 0 : edge * 0.11;
+      const relief = metal ? edge * 0.11 : 0;
       const inset = geometry.type === 'ExtrudeGeometry' && nz < 0.1;
       const shade = (0.94 + normal.getY(i) * 0.13 + edge * 0.48) * (inset ? 0.64 : 1);
       colors[i * 3] = ink.r * shade + relief;
@@ -271,11 +266,9 @@ export function batch(parent, close = false) {
         uv.setXY(
           i,
           ((label % 4) + 0.01 + uv.getX(i) * 0.98) / 4,
-          1 - (578 + Math.floor(label / 4) * 96 + (1 - uv.getY(i)) * 92) / 1024,
+          1 - (decalY + 18 + Math.floor(label / 4) * 128 + (1 - uv.getY(i)) * 92) / 1024,
         );
-      } else if (light >= 0) {
-        uv.setXY(i, (light + 0.5) / 8, 1 - 8.5 / 16);
-      } else if (geometry.type === 'LatheGeometry' || geometry.type === 'CylinderGeometry') {
+      } else if (wrap) {
         uv.setXY(i, u0 + (uv.getX(i) - 0.5) * 0.22, v0 + (uv.getY(i) - 0.5) * 0.22);
       } else {
         const dx = position.getX(i) - center.x,

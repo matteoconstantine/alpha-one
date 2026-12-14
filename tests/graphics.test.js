@@ -54,10 +54,10 @@ for (const [index, { id }] of Object.values(WEAPONS).entries()) {
 test('zoom, pulse and critically damped return are independent of rendering cadence', () => {
   const run = (steps) => {
     const motion = new ViewMotion();
-    motion.fire('atlas');
+    motion.fire('rifle');
     assert.equal(motion.flash, 1);
     for (let i = 0; i < steps; i++) {
-      motion.update(0.12 / steps, { weapon: 'atlas', alive: true, aim: true }, 0, 0);
+      motion.update(0.12 / steps, { weapon: 'rifle', alive: true, aim: true }, 0, 0);
       motion.settle(0.12 / steps);
     }
     assert.equal(motion.flash, 0);
@@ -73,22 +73,28 @@ test('zoom, pulse and critically damped return are independent of rendering cade
   assert.ok(fast.kick < 0.0001);
 });
 
-test('running drops out for a quiet walk, ADS, a shot or a reload and motion resets on a view change', () => {
-  const view = { weapon: 'vektor', alive: true };
+test('only explicit sprint lowers the rig and aim, interactions or a slot change take priority', () => {
+  const view = { weapon: 'smg', alive: true, sprint: true };
   const motion = new ViewMotion();
   motion.look(0.4, -0.3);
-  motion.update(0.5, view, 4.8, 0.8);
+  motion.update(0.5, view, 6.65, 0.8);
   assert.ok(motion.sprint > 0.9 && motion.stride > 0 && motion.swayX > 0 && motion.swayY < 0);
-  motion.update(0.4, view, 1.95, 0);
+  motion.update(0.4, { ...view, sprint: false }, 4.8, 0);
   assert.ok(motion.sprint < 0.01);
   motion.update(0.5, view, 4.8, 0);
   motion.update(0.4, { ...view, aim: true }, 4.8, 0);
   assert.ok(motion.sprint < 0.01 && motion.aim > 0.99);
   motion.update(0.4, { ...view, aim: true, reload: 1 }, 4.8, 0);
   assert.ok(motion.sprint < 0.01 && motion.aim < 0.01);
-  motion.fire('vektor');
+  motion.fire('smg');
   motion.update(0.2, view, 4.8, 0);
   assert.ok(motion.sprint < 0.01);
+  motion.update(0.5, { ...view, acting: true }, 0, 0);
+  assert.ok(motion.action > 0.99 && motion.sprint < 0.01);
+  motion.update(0.5, view, 0, 0);
+  assert.ok(motion.action < 0.01);
+  motion.update(1 / 60, { ...view, weapon: 'pistol', sprint: false }, 0, 0);
+  assert.ok(motion.action > 0.7);
   motion.reset();
   assert.deepEqual(motion, new ViewMotion());
 });

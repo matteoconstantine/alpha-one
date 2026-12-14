@@ -2,9 +2,9 @@ import { MathUtils } from 'three';
 
 const { clamp, damp, lerp, smoothstep } = MathUtils;
 const handling = {
-  arc: { zoom: 53, raise: 18, kick: 0.88 },
-  vektor: { zoom: 49, raise: 15, kick: 0.71 },
-  atlas: { zoom: 44, raise: 12, kick: 1 },
+  pistol: { zoom: 53, raise: 18, kick: 0.88 },
+  smg: { zoom: 49, raise: 15, kick: 0.71 },
+  rifle: { zoom: 44, raise: 12, kick: 1 },
 };
 
 // Animation only. Match owns movement, hit tests, timing and spread.
@@ -14,7 +14,8 @@ export class ViewMotion {
   }
 
   reset() {
-    this.sprint = this.strafe = this.speed = this.stride = 0;
+    this.sprint = this.strafe = this.speed = this.stride = this.action = 0;
+    this.weapon = null;
     this.raised = this.aim = this.kick = this.velocity = 0;
     this.swayX = this.swayY = this.lookX = this.lookY = 0;
     this.flash = this.recovery = 0;
@@ -36,13 +37,19 @@ export class ViewMotion {
 
   update(dt, view, speed, strafe) {
     const spec = handling[view.weapon];
+    if (this.weapon && this.weapon !== view.weapon) {
+      this.action = 1;
+      this.raised = this.kick = this.velocity = this.flash = 0;
+    }
+    this.weapon = view.weapon;
+    this.action = damp(this.action, view.acting ? 1 : 0, 14, dt);
     this.speed = damp(this.speed, speed, 13, dt);
     this.strafe = damp(this.strafe, strafe, 11, dt);
     this.stride += dt * 9.1 * Math.sqrt(this.speed / 4.8);
-    const raising = view.aim && !view.reload && view.alive;
+    const raising = view.aim && !view.acting && !view.ready && !view.reload && view.alive;
     this.raised = damp(this.raised, raising ? 1 : 0, spec.raise, dt);
     this.aim = smoothstep(this.raised, 0, 1);
-    const run = !raising && !view.reload && !this.recovery ? smoothstep(this.speed, 3, 4.8) : 0;
+    const run = view.sprint && !raising && !view.acting && !view.reload && !this.recovery ? 1 : 0;
     this.sprint = damp(this.sprint, run, run ? 7.5 : 18, dt);
     this.fov = lerp(71 + 3 * this.sprint, spec.zoom, this.aim);
     this.swayX = damp(this.swayX, this.lookX, 24, dt);
