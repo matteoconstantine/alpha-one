@@ -183,16 +183,16 @@ export function shop(g, map) {
   g.box(x, (h + y) / 2, z, w, h - y, d, wall, finish);
   g.box(shell.x, h, shell.z, shell.w + 0.42, 0.18, shell.d + 0.42, color, 'wood');
   const front = z + d / 2;
-  const outer = x + (side * w) / 2;
+  const { x: outer, z: sideZ } = shell.sideDoor;
   const lintel = y - 0.18;
   g.box(x, 0.012, front, entry, 0.024, 0.63, 0x877d68, 'stone');
-  g.box(outer, 0.012, front - 0.34 - opening / 2, 0.63, 0.024, opening, 0x877d68, 'stone');
+  g.box(outer, 0.012, sideZ, 0.63, 0.024, opening, 0x877d68, 'stone');
   for (const s of [-1, 1]) {
     g.box(x + (s * entry) / 2, lintel / 2, front - 0.17, 0.13, lintel, 0.46, color, 'wood');
-    g.box(outer, lintel / 2, front - 0.34 - (opening * (s + 1)) / 2, 0.44, lintel, 0.12, color, 'wood');
+    g.box(outer, lintel / 2, sideZ + (s * opening) / 2, 0.44, lintel, 0.12, color, 'wood');
   }
   g.box(x, y - 0.09, front - 0.17, entry + 0.18, 0.18, 0.47, color, 'wood');
-  g.box(outer, y - 0.09, front - 0.34 - opening / 2, 0.46, 0.18, opening + 0.18, color, 'wood');
+  g.box(outer, y - 0.09, sideZ, 0.46, 0.18, opening + 0.18, color, 'wood');
   for (let u = -w / 2 + 0.4; u < w / 2; u += 1.18)
     g.box(x + u, y - 0.058, z, 0.134, 0.125, d, 0x644935, 'wood');
   g.box(x, y - 0.14, z, 1.22, 0.14, 0.34, 0x393e3c);
@@ -218,7 +218,7 @@ export function shop(g, map) {
         part(u, y - 0.3, 1, 0.36, 0.21, 0.065, c, finish);
       }
       // Display window in the solid wing, beside the walk-through doorway.
-      const u = (center - (side * (w + shell.w)) / 2) / 2;
+      const u = (-side * w) / 2;
       part(u, 1.73, 0.064, 3.4, 1.84, 0.13, color, 'wood');
       for (let i = -1; i <= 1; i++) part(u + i * 1.06, 1.73, 0.145, 0.975, 1.61, 0.056, 0x354849, 'glass');
       part(u, 0.79, 0.12, 3.56, 0.13, 0.34, 0xf5e1bd, 'stone');

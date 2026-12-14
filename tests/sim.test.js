@@ -328,7 +328,7 @@ test('both spawns, the two entrances, and all objective areas are connected on e
     const room = map.ceilings[0];
     const front = room.z + room.d / 2;
     const entry = { x: room.x, z: front + 1 };
-    const side = { x: room.x + map.shop.side * (room.w / 2 + 1), z: front - 0.34 - map.shop.opening / 2 };
+    const side = { x: map.shop.sideDoor.x + map.shop.side, z: map.shop.sideDoor.z };
     for (const goal of [...map.sites, map.hostage, map.exit, room, entry, side]) {
       assert.ok(walkable(map, goal), `${map.name}: ${JSON.stringify(goal)}`);
       for (const from of [...map.spawn, ...map.enemySpawn]) {

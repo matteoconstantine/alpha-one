@@ -19,6 +19,7 @@ function cornerShop(shell, { span, depth, y, entry, opening, side = 1 }) {
   const jamb = (span - entry) / 2;
   const reveal = 0.34;
   const wing = depth - opening - reveal;
+  const sideDoor = { x: edge, z: front - reveal - opening / 2 };
   const blocks = [
     block('wall', x - (side * span) / 2, z, w - span, d, h),
     block('wall', center, z - depth / 2, span, d - depth, h),
@@ -28,8 +29,8 @@ function cornerShop(shell, { span, depth, y, entry, opening, side = 1 }) {
     block('counter', edge - side * (span - 0.48), ceiling.z, 0.96, depth * 0.6, 1.15),
   ];
   if (wing > 0.01)
-    blocks.push(block('wall', edge - (side * reveal) / 2, front - reveal - wing / 2, reveal, wing, h));
-  return { shell: { ...shell, side, entry, opening }, ceiling, blocks };
+    blocks.push(block('wall', edge - (side * reveal) / 2, front - depth + wing / 2, reveal, wing, h));
+  return { shell: { ...shell, side, entry, opening, sideDoor }, ceiling, blocks };
 }
 
 const workshop = cornerShop(plant(12, 29, 11, 8, 5.4), {
