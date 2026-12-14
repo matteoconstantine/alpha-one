@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PerspectiveCamera, Vector3 } from 'three';
-import { createViewModel, animateViewModel } from '../src/models.js';
+import { Box3, PerspectiveCamera, Vector3 } from 'three';
+import { createActor, animateActor, createViewModel, animateViewModel } from '../src/models.js';
 import { ViewMotion } from '../src/view-motion.js';
 import { WEAPONS } from '../src/sim.js';
 import { maps, skylines } from '../src/maps.js';
+import { eyeHeight } from '../src/spatial.js';
 
 test('the new skyline footprints are entirely outside the playable sites', () => {
   for (const { id, width, depth } of maps) {
@@ -15,6 +16,34 @@ test('the new skyline footprints are entirely outside the playable sites', () =>
         `${id}: tower at ${x},${z} enters the arena`,
       );
     }
+  }
+});
+
+test('both squads and the civilian stay grounded and match the simulated eye and hit heights', () => {
+  for (const team of [0, 1, 2]) {
+    const variants = new Set();
+    const count = team === 2 ? 1 : 5;
+    for (let i = 0; i < count; i++) {
+      const model = createActor(team, i);
+      const { joints } = model.userData;
+      variants.add(joints.head.children[0].geometry);
+      assert.equal(Boolean(joints.flare), team !== 2);
+      for (const crouch of [0, 0.5, 1]) {
+        animateActor(model, { crouch });
+        model.updateMatrixWorld();
+        const eyes = joints.head.localToWorld(new Vector3(0, 0.163, -0.09));
+        const height = eyeHeight({ crouch });
+        assert.ok(Math.abs(eyes.y - height) < 0.03);
+        assert.ok(Math.abs(new Box3().setFromObject(model, true).max.y - height - 0.2) < 0.05);
+        for (const foot of [joints['ankle-1'], joints.ankle1]) {
+          assert.ok(Math.abs(new Box3().setFromObject(foot, true).min.y) < 0.001);
+        }
+      }
+      const copy = createActor(team, i).userData.joints;
+      assert.notEqual(joints.head, copy.head);
+      assert.equal(joints.head.children[0].geometry, copy.head.children[0].geometry);
+    }
+    assert.equal(variants.size, count);
   }
 });
 
