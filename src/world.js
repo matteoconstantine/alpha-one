@@ -729,6 +729,8 @@ function perimeter(g, { width: w, depth: d, id }) {
         const [x, , z] = p((g.rand() - 0.5) * (l + 30), 0, 2 + g.rand() * 19);
         const h = 7 + g.rand() * 12;
         const angle = g.rand() * tau;
+        // Keep the north spillway clear after sampling, so later scenery keeps its seed sequence.
+        if (x >= 0 && x <= w && z < 0 && z > -14) continue;
         for (const a of [angle, angle + Math.PI / 2]) {
           const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a);
           g.instance(
