@@ -6,6 +6,7 @@ import { eyeHeight } from './spatial.js';
 import { fieldBag } from './field-bag.js';
 import { Cinema } from './post.js';
 import { ViewMotion } from './view-motion.js';
+import { MovingShadows } from './shadows.js';
 
 const { lerp, clamp } = T.MathUtils;
 const equipment = Object.keys(WEAPONS);
@@ -118,7 +119,8 @@ function contacts(count) {
 }
 
 export class GameView {
-  constructor(canvas) {
+  constructor(canvas, settings = {}) {
+    this.settings = settings;
     this.renderer = new T.WebGLRenderer({
       canvas,
       powerPreference: 'high-performance',
@@ -173,6 +175,7 @@ export class GameView {
     const { lights } = this.world;
     this.key.color.copy(lights.sun.color);
     lights.setShadowSize(Math.min(this.renderer.capabilities.maxTextureSize, 4096));
+    this.shadows = new MovingShadows(scene, lights.sun, [...this.actors, this.case]);
     if (this.hdr)
       this.post = new Cinema(
         this.renderer,
@@ -192,6 +195,7 @@ export class GameView {
 
   clear() {
     if (!this.scene) return;
+    this.shadows.dispose();
     this.post?.dispose();
     this.post = null;
     this.world?.lights.dispose();
@@ -251,6 +255,7 @@ export class GameView {
   startRound(match) {
     this.follow(match.view);
     this.captureTick(match);
+    this.scene.userData.refreshWater = true;
     this.remoteFlash.intensity = 0;
     for (const fx of this.pool) fx.life = 0;
   }
@@ -288,6 +293,8 @@ export class GameView {
     const { view, agents, hostage, bomb } = match;
     if (view !== this.following) this.follow(view);
     this.time += dt;
+    this.scene.userData.elapsed = this.time;
+    this.world.lights.drift(this.time);
     for (const a of agents) {
       const model = actors[a.id];
       model.visible = a !== view;
@@ -337,17 +344,18 @@ export class GameView {
     const strafe = (vx * Math.cos(view.yaw) + vz * Math.sin(view.yaw)) / Math.max(1, speed);
     motion.update(dt, view, speed, clamp(strafe, -1, 1));
     const { aim, stride, kick, flash, sprint, action } = motion;
-    const weight = (motion.speed / 4.8) * (1 - aim * 0.89);
+    const steady = this.settings.steady;
+    const weight = steady ? 0 : (motion.speed / 4.8) * (1 - aim * 0.89);
     const bob = Math.cos(2 * stride) * (0.009 + 0.012 * sprint) * weight;
     const roll = -0.014 * motion.strafe * (1 - 0.7 * aim) + Math.sin(stride) * 0.007 * weight - kick * 0.004;
-    const rise = view.recoil * 0.65 + kick * (0.017 - 0.009 * aim);
+    const rise = view.recoil * 0.65 + (steady ? 0 : kick * (0.017 - 0.009 * aim));
     camera.position.set(
       lerp(prev.x, view.x, alpha),
       lerp(prev.eye, eyeHeight(view), alpha) + bob,
       lerp(prev.z, view.z, alpha),
     );
-    camera.rotation.set(clamp(pitch + rise, -1.56, 1.56), -yaw, roll, 'YXZ');
-    camera.fov = motion.fov;
+    camera.rotation.set(clamp(pitch + rise, -1.56, 1.56), -yaw, steady ? 0 : roll, 'YXZ');
+    camera.fov = motion.fov + ((this.settings.fov ?? 71) - 71 - (steady ? sprint * 3 : 0)) * (1 - aim);
     camera.updateProjectionMatrix();
     this.worldFlash.intensity = flash * 12;
     if (view.alive) {
@@ -362,10 +370,10 @@ export class GameView {
         action,
         kick,
         fire: flash,
-        speed: motion.speed,
-        strafe: motion.strafe,
-        swayX: motion.swayX,
-        swayY: motion.swayY,
+        speed: steady ? 0 : motion.speed,
+        strafe: steady ? 0 : motion.strafe,
+        swayX: steady ? 0 : motion.swayX,
+        swayY: steady ? 0 : motion.swayY,
       });
       // The hands are in camera space. Rotate key and probe back into that
       // space so specular highlights move when turning toward the sun.
@@ -380,6 +388,7 @@ export class GameView {
         this.eject = false;
       }
     }
+    this.shadows.draw(renderer, this.scene);
     if (this.post) this.post.draw(dt, view.alive, aim);
     else {
       renderer.clear();
