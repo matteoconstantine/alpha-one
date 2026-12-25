@@ -1,6 +1,6 @@
 # Alpha One
 
-An original, single-player 5v5 FPS for desktop browsers. Join the **Allies** alongside four AI squadmates against five AI **Hostiles**. Play Hostage Rescue or either side of Bomb Defusal on any of three maps. Everything runs locally: no accounts, matchmaking, external asset requests or game installation.
+An original, single-player 5v5 FPS for desktop browsers. Join the **Allies** alongside four AI squadmates against five AI **Hostiles**. Play Hostage Rescue or either side of Bomb Defusal on two maps. Everything runs locally: no accounts, matchmaking, external asset requests or game installation.
 
 ## Play
 
@@ -42,7 +42,6 @@ Both modes share a skill rank from Rookie to Colonel. Wins earn more points at h
 ### Operations
 
 - **Blackridge** — temperate alpine waterworks. The tram depot opens onto the intake yard below an elevated pipe bridge and spillway.
-- **Port Ember** — temperate North Sea docks. A dispatch office connects the quay to the wet container lanes beneath the gantry cranes.
 - **Sunfall** — subtropical marina quarter. A produce market opens onto the palm-lined promenade, courtyard gardens and central fountain.
 
 Recruit, Pro and Specialist change reaction delay, field of view, vision and hearing ranges, accuracy, recoil buildup and coordination. Squadmates use Pro tuning except on Recruit, where two are also recruits. Bots test view direction and height-aware sight against map collision volumes. Sounds and reports are temporary position snapshots, not continuous tracking. Bots split up, investigate, escort, recover a lost case and reassign objectives. Defenders do not know the opposing carrier's position or intended site. Decorative details like foliage are not solid obstacles.
@@ -66,7 +65,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Alternatively set `CHROME_BIN` to the full path of an installed Chrome executable. The suite serves production assets, runs both modes on all three maps and checks active WebGL programs, console errors, shopping, sprinting, crouching, aiming, slot changes, the ten-player board, pause, settings and Career. It advances the browser clock between inputs while running normal simulation ticks. A separate match plays through the round timers to a saved Career result. The simulation tests cover all 27 map/difficulty/role combinations. No network connection is needed to play after installation. Serve the built files at a web root, not via `file://`.
+Alternatively set `CHROME_BIN` to the full path of an installed Chrome executable. The suite serves production assets, runs Rescue, Attack and Defend on both maps and checks active WebGL programs, console errors, shopping, sprinting, crouching, aiming, slot changes, the ten-player board, pause, settings and Career. It advances the browser clock between inputs while running normal simulation ticks. A separate match plays through the round timers to a saved Career result. The simulation tests cover all 18 map/difficulty/role combinations. No network connection is needed to play after installation. Serve the built files at a web root, not via `file://`.
 
 ### Art pipeline
 

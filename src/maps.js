@@ -3,7 +3,6 @@ const block = (kind, x, z, w, d, h) => ({ x, z, w, d, h, kind });
 const points = (...pairs) => pairs.map(([x, z]) => ({ x, z }));
 const crate = (x, z, h = 1.42) => block('crate', x, z, 1.8, 1.8, h);
 const plant = (x, z, w, d, h, name) => ({ ...block('plant', x, z, w, d, h), name });
-const freight = (x, z, w, d, stacks = 1) => block('freight', x, z, w, d, 2.6 * stacks);
 const villa = (x, z, w, d, h) => block('villa', x, z, w, d, h);
 const garden = (x, z, w, d, h = 1) => block('garden', x, z, w, d, h);
 
@@ -39,14 +38,6 @@ const workshop = cornerShop(plant(12, 29, 11, 8, 5.4), {
   y: 3.35,
   entry: 3.2,
   opening: 2.6,
-});
-const dispatch = cornerShop(plant(32, 39, 11.5, 2.5, 5.2), {
-  span: 5.9,
-  depth: 2.2,
-  y: 2.85,
-  entry: 2.55,
-  opening: 1.86,
-  side: -1,
 });
 const market = cornerShop(villa(12, 35, 13, 7, 4.5), {
   span: 7.4,
@@ -98,53 +89,6 @@ export const maps = [
       block('baffle', 19, 8, 4, 1, 1.17),
       plant(41, 5, 10, 8, 5.5, 'ADMIN'),
       crate(30, 3),
-    ],
-  },
-  {
-    id: 'port-ember',
-    name: 'Port Ember',
-    climate: 'Temperate',
-    district: 'North Sea docks',
-    width: 48,
-    depth: 56,
-    spawn: points([23, 50], [20, 46], [26, 46], [13, 52], [33, 52]),
-    enemySpawn: points([11, 5], [19, 10], [26, 5], [34, 7], [43, 6]),
-    hostage: { x: 30, z: 4 },
-    exit: { x: 23, z: 52 },
-    sites: [
-      { id: 'A', x: 11, z: 24.5 },
-      { id: 'B', x: 30, z: 20 },
-    ],
-    shop: dispatch.shell,
-    ceilings: [dispatch.ceiling],
-    blocks: [
-      // Quay-side loading apron
-      plant(5, 47, 10, 14, 6, 'COLD STORE'),
-      freight(16, 43, 2.5, 11.5, 2),
-      crate(20, 44),
-      freight(34, 47, 11.5, 2.5),
-      freight(45, 43, 2.5, 11.5, 2),
-      ...dispatch.blocks,
-      crate(40, 40, 2.84),
-      // East-west crossings between the stacks
-      freight(8, 34, 11.5, 2.5),
-      freight(21, 31, 2.5, 11.5),
-      freight(28, 29, 2.5, 9, 2),
-      block('baffle', 37, 33, 5, 1, 1.2),
-      freight(42, 27, 11.5, 2.5, 2),
-      crate(16, 28, 2.84),
-      freight(6, 23, 2.5, 11.5, 2),
-      freight(15, 20, 11.5, 2.5, 2),
-      crate(24, 21),
-      freight(35, 19, 2.5, 9),
-      crate(40, 21),
-      // Customs shed
-      plant(43, 15, 10, 10, 7, 'CUSTOMS'),
-      freight(26, 14, 9, 2.5),
-      freight(14, 10, 2.5, 11.5),
-      block('baffle', 5, 11, 4, 1, 1.2),
-      freight(22, 6, 2.5, 8, 2),
-      crate(30, 8, 2.84),
     ],
   },
   {
@@ -212,31 +156,6 @@ export const skylines = {
     tower(6, 68, 13, 8, 19, 'mill'),
     tower(-17, 49, 9, 7, 15, 'lodge'),
     tower(-22, 21, 8, 12, 16, 'lodge'),
-  ],
-  'port-ember': [
-    // Financial district across the bridge; shorter buildings at the water
-    tower(-29, -29, 12, 10, 24, 'wharf'),
-    tower(-17, -36, 8, 11, 36, 'glass'),
-    tower(-8, -30, 8, 8, 17, 'mill'),
-    tower(2, -29, 10, 8, 26, 'wharf'),
-    tower(12, -39, 11, 10, 34, 'glass'),
-    tower(14, -28, 7, 7, 20, 'wharf'),
-    tower(23, -31, 8, 9, 43, 'glass'),
-    tower(35, -28, 11, 8, 24, 'wharf'),
-    tower(42, -38, 8, 9, 35, 'glass'),
-    tower(51, -32, 7, 7, 19, 'mill'),
-    tower(60, -31, 9, 9, 39, 'glass'),
-    tower(71, -39, 10, 9, 30, 'wharf'),
-    tower(85, 1, 9, 12, 28, 'wharf'),
-    tower(82, 15, 9, 10, 22, 'mill'),
-    tower(78, 62, 9, 9, 27, 'wharf'),
-    tower(51, 83, 10, 9, 32, 'glass'),
-    tower(40, 78, 9, 9, 21, 'wharf'),
-    tower(28, 80, 10, 8, 25, 'mill'),
-    tower(-9, 77, 12, 10, 23, 'wharf'),
-    tower(-32, 54, 9, 11, 36, 'glass'),
-    tower(-36, 42, 8, 8, 26, 'wharf'),
-    tower(-33, 2, 8, 12, 18, 'mill'),
   ],
   sunfall: [
     // Leave a break in the hotels for the observation wheel and the marina

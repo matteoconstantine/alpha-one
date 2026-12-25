@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { load, save, rank, record } from '../src/profile.js';
+import { load, save, rank, record, locationName } from '../src/profile.js';
+import { maps } from '../src/maps.js';
 
 test('finished matches persist rank, aggregate stats and the five latest scores', () => {
   const storage = new Map();
@@ -60,7 +61,7 @@ test('ignore corrupt save entries without discarding valid settings', () => {
   });
   assert.equal(profile.difficulty, 2);
   assert.equal(profile.rating, 0);
-  assert.equal(profile.map, 0);
+  assert.equal(profile.map, 'blackridge');
   assert.ok(!('quality' in profile));
   assert.deepEqual(profile.history, []);
 });
@@ -76,6 +77,35 @@ test('existing ranks and rescue history survive migration, obsolete preferences 
   assert.equal(profile.rating, 205);
   assert.equal(profile.rescues, 7);
   assert.equal(profile.plants, 0);
-  assert.deepEqual(profile.history[0], { ...old.history[0], mode: 'rescue', role: 'rescue' });
+  assert.deepEqual(profile.history[0], {
+    ...old.history[0],
+    map: 'port-ember',
+    mode: 'rescue',
+    role: 'rescue',
+  });
   assert.ok(!('quality' in profile));
+});
+
+test('the two climates have stable IDs and archived results never get relabeled or deployed', () => {
+  assert.deepEqual(
+    maps.map(({ id, climate }) => [id, climate]),
+    [
+      ['blackridge', 'Temperate'],
+      ['sunfall', 'Subtropical'],
+    ],
+  );
+  for (const [selection, id] of ['blackridge', 'blackridge', 'sunfall'].entries()) {
+    const history = [0, 1, 2].map((map) => ({ map, score: [2, 4], difficulty: 2, delta: -8 }));
+    let data = JSON.stringify({ map: selection, history, difficulty: 2 });
+    const store = { getItem: () => data, setItem: (_, value) => (data = value) };
+    const profile = load(store);
+    assert.equal(profile.map, id);
+    assert.equal(profile.difficulty, 2);
+    assert.deepEqual(
+      profile.history.map((m) => locationName(m.map)),
+      ['Blackridge', 'Port Ember', 'Sunfall'],
+    );
+    save(profile, store);
+    assert.deepEqual(load(store), profile);
+  }
 });

@@ -127,7 +127,7 @@ function leave() {
 async function deploy() {
   if (loading) return;
   loading = true;
-  const map = maps[profile.map];
+  const map = maps.find((m) => m.id === profile.map);
   dialog(
     'Deploying',
     `<p>${map.name} &nbsp; / &nbsp; ${MODES[profile.mode]}</p><div class="loading"></div>`,
@@ -231,7 +231,7 @@ document.addEventListener('click', (event) => {
   if (button.closest('#play') && !action && !match) {
     if (mode) profile.mode = mode;
     if (role) profile.role = role;
-    if (map !== undefined) profile.map = Number(map);
+    if (map !== undefined) profile.map = maps[Number(map)].id;
     if (level !== undefined) profile.difficulty = Number(level);
     save(profile);
     menu(profile);

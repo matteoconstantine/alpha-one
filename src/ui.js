@@ -16,7 +16,7 @@ import {
 } from 'lucide';
 import { maps } from './maps.js';
 import { DIFFICULTIES, MODES } from './sim.js';
-import { rank } from './profile.js';
+import { locationName, rank } from './profile.js';
 
 export const $ = (id) => document.getElementById(id);
 const icons = {
@@ -90,7 +90,7 @@ export function menu(profile) {
   $('roles').hidden = !defusal;
   $('brief').textContent = briefs[defusal ? profile.role : 'rescue'];
   for (const [key, value] of Object.entries({
-    map: profile.map,
+    map: maps.findIndex((m) => m.id === profile.map),
     level: profile.difficulty,
     mode: profile.mode,
     role: profile.role,
@@ -125,7 +125,7 @@ export function career(profile) {
       ({ map, difficulty, score, mode, role, delta }) =>
         `<div class="history">
       <b class="${score[0] > score[1] ? 'win' : 'loss'}">${score.join(' : ')}</b>
-      <div>${maps[map].name}<small>${MODES[mode]}${mode === 'defusal' ? ' · ' + role : ''}</small></div>
+      <div>${locationName(map)}<small>${MODES[mode]}${mode === 'defusal' ? ' · ' + role : ''}</small></div>
       <small>${DIFFICULTIES[difficulty].name}</small>
       <span>${delta >= 0 ? '+' : ''}${delta} RP</span>
     </div>`,

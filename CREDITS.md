@@ -12,7 +12,6 @@ All runtime assets are bundled locally. The maps, geometry, character rigs, fict
 
 - `public/art/riverside.webp`: original AI-generated portrait of a fictional member of the Allies, created for Alpha One.
 - Blackridge: [Kurobe Dam](https://commons.wikimedia.org/wiki/File:Kurobe_Dam_-_AlpineRoute6289.jpg) by lumoplank, CC0.
-- Port Ember: [Cranes in the Port of Algeciras and Gibraltar](https://commons.wikimedia.org/wiki/File:Cranes_in_the_Port_of_Algeciras_and_Gibraltar.jpg) by Wikipek, CC0.
 - Sunfall: [San Pedro, La Palma, palm tree against mountains](https://commons.wikimedia.org/wiki/File:San_Pedro,_La_Palma,_palm_tree_against_mountains.jpg) by Gerda Arendt, CC0.
 
 ## Scans and skies

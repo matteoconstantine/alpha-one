@@ -34,19 +34,6 @@ const tenants = {
       '04    Upper Dam     09:15',
     ],
   },
-  'port-ember': {
-    title: 'DISPATCH',
-    color: 0x784635,
-    wall: 0xb9b7a6,
-    paint: '#6b3628',
-    heading: 'Port Ember',
-    list: [
-      '01    North quay      10:30',
-      '02    Cold store       11:00',
-      '03    Customs         11:45',
-      '04    Towage          12:10',
-    ],
-  },
   sunfall: {
     title: 'MERCADO',
     color: 0x276859,

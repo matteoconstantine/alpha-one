@@ -1,6 +1,14 @@
+import { maps } from './maps.js';
+
 const key = 'alpha-one-v1';
+// Earlier builds persisted array positions. Resolve them once, before looking
+// at the playable roster: slot 1 used to be the docks, not Sunfall.
+const legacyMaps = ['blackridge', 'port-ember', 'sunfall'];
+const mapId = (value) => (Number.isInteger(value) ? legacyMaps[value] : value);
+const playable = (id) => maps.find((map) => map.id === id);
+export const locationName = (id) => (id === 'port-ember' ? 'Port Ember' : playable(id)?.name);
 const defaults = {
-  map: 0,
+  map: maps[0].id,
   difficulty: 1,
   mode: 'rescue',
   role: 'defend',
@@ -18,11 +26,11 @@ const defaults = {
   history: [],
 };
 
-const validIndex = (i) => [0, 1, 2].includes(i);
+const validDifficulty = (i) => [0, 1, 2].includes(i);
 function validMatch(m) {
   return (
-    validIndex(m?.map) &&
-    validIndex(m.difficulty) &&
+    locationName(mapId(m?.map)) &&
+    validDifficulty(m.difficulty) &&
     Number.isInteger(m.delta) &&
     Array.isArray(m.score) &&
     m.score.length === 2 &&
@@ -35,7 +43,8 @@ export function load(storage) {
   try {
     const data = JSON.parse((storage ?? localStorage).getItem(key));
     if (!data) return profile;
-    for (const name of ['map', 'difficulty']) if (validIndex(data[name])) profile[name] = data[name];
+    profile.map = playable(mapId(data.map))?.id ?? defaults.map;
+    if (validDifficulty(data.difficulty)) profile.difficulty = data.difficulty;
     if (data.mode === 'defusal') profile.mode = 'defusal';
     if (data.role === 'attack') profile.role = 'attack';
     for (const name of [
@@ -62,7 +71,7 @@ export function load(storage) {
         .filter(validMatch)
         .slice(0, 5)
         .map(({ map, score, difficulty, delta, mode, role }) => ({
-          map,
+          map: mapId(map),
           score,
           difficulty,
           delta,
@@ -102,7 +111,7 @@ export function record(profile, match) {
   if (won) profile.wins++;
   for (const name of ['kills', 'deaths', 'rescues', 'plants', 'defuses']) profile[name] += player[name];
   const result = {
-    map: profile.map,
+    map: match.map?.id ?? profile.map,
     mode,
     role,
     score: [...score],

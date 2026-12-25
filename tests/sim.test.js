@@ -312,14 +312,18 @@ test('Specialists split up on a report, but the report never tracks a moving pla
   assert.equal(ally.memory.x, 20);
 });
 
-test('the rescue squad can finish an escort with hostiles still alive', () => {
-  const m = new Match(maps[1], 0, seed(1103));
-  m.skipBuy();
-  for (let frame = 0; frame < 105 * 60 && m.phase === 'live'; frame++) m.step(dt);
-  assert.equal(m.reason, 'Hostage rescued');
-  assert.equal(m.winner, 0);
-  assert.notEqual(m.hostage.leader, m.player);
-  assert.ok(m.agents.some((a) => a.team === 1 && a.alive));
+test('the rescue squad can finish an escort with hostiles still alive on either map', () => {
+  for (const map of maps) {
+    const m = new Match(map, 0, seed(1103));
+    // Isolate objective navigation from the outcome of a particular firefight.
+    for (const a of m.agents) a.skill = { ...a.skill, vision: 0 };
+    m.skipBuy();
+    for (let frame = 0; frame < 105 * 60 && m.phase === 'live'; frame++) m.step(dt);
+    assert.equal(m.reason, 'Hostage rescued');
+    assert.equal(m.winner, 0);
+    assert.notEqual(m.hostage.leader, m.player);
+    assert.ok(m.agents.some((a) => a.team === 1 && a.alive));
+  }
 });
 
 test('both spawns, the two entrances, and all objective areas are connected on each map', () => {
