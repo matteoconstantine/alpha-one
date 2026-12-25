@@ -39,7 +39,8 @@ test('review captures final-tick events and interpolates positions without prema
 test('the planted timer reset leaves the tactical timeline continuous', () => {
   const m = new Match(maps[1], 0, () => 0.5, { mode: 'defusal', role: 'attack' });
   const log = new MatchLog();
-  Object.assign(m.player, m.map.sites[1]);
+  const { x, z } = m.map.sites[1];
+  Object.assign(m.player, { x, z });
   m.skipBuy();
   log.begin(m);
   for (let i = 0; i < 181; i++) {
