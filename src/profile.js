@@ -27,6 +27,16 @@ const defaults = {
 };
 
 const validDifficulty = (i) => [0, 1, 2].includes(i);
+export const assignments = ['rescue', 'attack', 'defend'];
+
+// Keep only the best win for each assignment, independently of the five
+// most recent matches. A medal is the difficulty index, not the player's rank.
+function award(profile, { map, role, score, difficulty }) {
+  if (score[0] !== 4 || score[1] >= 4 || !playable(map)) return;
+  const key = `${map}/${role}`;
+  profile.medals[key] = Math.max(difficulty, profile.medals[key] ?? -1);
+}
+
 function validMatch(m) {
   return (
     locationName(mapId(m?.map)) &&
@@ -39,7 +49,7 @@ function validMatch(m) {
 }
 
 export function load(storage) {
-  const profile = { ...defaults, history: [] };
+  const profile = { ...defaults, medals: {}, history: [] };
   try {
     const data = JSON.parse((storage ?? localStorage).getItem(key));
     if (!data) return profile;
@@ -78,6 +88,14 @@ export function load(storage) {
           mode: mode === 'defusal' ? mode : 'rescue',
           role: mode === 'defusal' ? (role === 'attack' ? 'attack' : 'defend') : 'rescue',
         }));
+    for (const { id } of maps) {
+      for (const role of assignments) {
+        const key = `${id}/${role}`;
+        const medal = data.medals?.[key];
+        if (validDifficulty(medal)) profile.medals[key] = medal;
+      }
+    }
+    for (const m of profile.history) award(profile, m);
   } catch {
     /* Storage is optional in private browsing. */
   }
@@ -119,5 +137,6 @@ export function record(profile, match) {
     delta: profile.rating - before,
   };
   profile.history = [result, ...profile.history.slice(0, 4)];
+  if (won) award(profile, result);
   return result;
 }

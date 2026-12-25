@@ -3,6 +3,7 @@ import { WEAPONS, DIFFICULTIES, EXIT_RADIUS, SITE_RADIUS, MODES, TEAMS, dispersi
 import { offers, owns } from './equipment.js';
 import { distance, bearing } from './spatial.js';
 import { rank, record, save } from './profile.js';
+import { MatchLog } from './recording.js';
 
 const teamColor = ['#a0ccea', '#ef976d'];
 const team = (a) => `<b style="color:${teamColor[a.team]}">${a.name}</b>`;
@@ -152,6 +153,7 @@ function standings(match) {
 export class Hud {
   constructor(profile) {
     this.profile = profile;
+    this.log = new MatchLog();
     this.feeds = [];
     this.clock = 0;
     $('board').hidden = true;
@@ -212,6 +214,7 @@ export class Hud {
     $('round').className = phase;
     $('board').hidden = true;
     if (phase === 'live') {
+      this.log.begin(match);
       $('round').replaceChildren();
     } else if (phase === 'buy') {
       this.damage = this.hit = 0;

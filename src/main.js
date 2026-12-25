@@ -190,6 +190,7 @@ function frame(now) {
       });
       presses.clear();
       tap = false;
+      if (phase === 'live') hud.log.step(match, tick);
       for (const e of match.events) {
         if (e.type === 'shot') graphics.shot(e, match.view);
         sound.event(e);
