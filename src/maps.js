@@ -109,7 +109,10 @@ export const maps = [
     ],
     shop: workshop.shell,
     hall: pump.shell,
-    ceilings: [workshop.ceiling, pump.ceiling],
+    ceilings: [
+      { ...workshop.ceiling, name: 'Tram depot' },
+      { ...pump.ceiling, name: 'Pump house' },
+    ],
     blocks: [
       // Lower yard and the pump hall
       plant(6, 46, 12, 11, 7, 'STORES'),
@@ -153,7 +156,10 @@ export const maps = [
     ],
     shop: market.shell,
     hall: arcade.shell,
-    ceilings: [market.ceiling, arcade.ceiling],
+    ceilings: [
+      { ...market.ceiling, name: 'Market' },
+      { ...arcade.ceiling, name: 'Arcade' },
+    ],
     blocks: [
       // Promenade
       villa(5, 48, 10, 12, 6.7),
