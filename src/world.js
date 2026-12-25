@@ -3,7 +3,7 @@ import { EXIT_RADIUS, SITE_RADIUS } from './sim.js';
 import { skies, lightSite } from './lighting.js';
 import { loadSurfaces, siteMaterial, wetGround } from './surfaces.js';
 import { dressSite } from './scenery.js';
-import { facades, shop } from './buildings.js';
+import { facades, hall, shop } from './buildings.js';
 
 const tau = Math.PI * 2;
 const steel = 0x39464a,
@@ -877,17 +877,17 @@ export async function buildWorld(scene, map, renderer, hands, hdr, mode = 'rescu
       case 'fountain':
         fountain(g, b);
         break;
-      case 'wall':
-      case 'counter':
-        break; // shop() below builds the whole corner from these footprints
       case 'tank':
         hydro(g);
         break;
-      default:
+      case 'baffle':
+      case 'crate':
         cover(g, b);
+        break;
     }
   }
   shop(g, map);
+  hall(g, map);
   const room = map.ceilings[0];
   const overhead = new THREE.PointLight(0xffe7c0, 7.5, 4.5);
   overhead.position.set(room.x, room.y - 0.32, room.z);

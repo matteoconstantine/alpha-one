@@ -1,23 +1,64 @@
 // Wall space keeps lettering and trim aligned on all four elevations.
 // u points right to a viewer facing the wall; v points out of the wall.
-export function facades(g, { x, z, w, d }, draw) {
-  for (const [nx, nz] of [
-    [0, 1],
-    [1, 0],
-    [0, -1],
-    [-1, 0],
+export function facades(g, { x, z, w, d, doors }, draw) {
+  for (const [nx, nz, side] of [
+    [0, 1, 'south'],
+    [1, 0, 'east'],
+    [0, -1, 'north'],
+    [-1, 0, 'west'],
   ]) {
     const length = nx ? d : w;
     const p = (u, y, v = 0) => [x + nx * (w / 2 + v) + nz * u, y, z + nz * (d / 2 + v) - nx * u];
     const part = (u, y, v, a, b, c, t, type) => g.box(...p(u, y, v), nx ? c : a, b, nx ? a : c, t, type);
-    function label(u, y, v, width, text, bg = '#293e40', fg = '#f4edcb') {
-      const h = width / 8,
+    function rect(u, y, v, width, height) {
+      const h = height / 2,
         l = u - width / 2,
         r = u + width / 2;
-      g.sign([p(l, y - h, v), p(r, y - h, v), p(r, y + h, v), p(l, y + h, v)], text, bg, fg);
+      return [p(l, y - h, v), p(r, y - h, v), p(r, y + h, v), p(l, y + h, v)];
     }
-    draw({ length, part, p, label, nx, nz });
+    function label(u, y, v, width, text, bg = '#293e40', fg = '#f4edcb') {
+      g.sign(rect(u, y, v, width, width / 4), text, bg, fg);
+    }
+    let door;
+    if (doors?.[side]) {
+      const [center, width] = doors[side];
+      door = { u: nx ? (z - center) * nx : (center - x) * nz, width };
+    }
+    draw({ length, part, p, label, rect, nx, nz, door });
   }
+}
+
+// Build the navigable shell from its collision runs. Start the upper
+// storey at the exact shot-trace plane. Jamb trim sits outside each gap.
+export function hall(g, map) {
+  const { x, z, w, d, y } = map.ceilings[1];
+  const { h, reveal } = map.hall;
+  const arcade = map.id === 'sunfall';
+  const finish = arcade ? 'stucco' : 'concrete';
+  const paint = arcade ? 0xffe3b9 : 0xb7b5a6;
+  const trim = arcade ? 0x246477 : 0x3c6465;
+  for (const b of map.blocks) {
+    if (b.kind === 'masonry') {
+      g.box(b.x, y / 2, b.z, b.w, y, b.d, paint, finish);
+      g.box(b.x, 0.38, b.z, b.w + 0.016, 0.76, b.d + 0.016, trim, finish);
+    } else if (b.kind === 'kiosk' || b.kind === 'stall') {
+      g.box(b.x, b.h / 2, b.z, b.w, b.h, b.d, b.kind === 'stall' ? 0x974b29 : trim, 'wood');
+    } else if (b.kind === 'generator') {
+      g.box(b.x, b.h / 2, b.z, b.w, b.h, b.d, 0x226269);
+    }
+  }
+  g.box(x, (h + y) / 2, z, w, h - y, d, arcade ? 0xf0b677 : 0x557678, arcade ? 'stucco' : 'sheet');
+  g.box(x, h, z, w + 0.34, 0.18, d + 0.34, arcade ? 0xffedce : 0x2e4146, finish);
+  facades(g, map.hall, ({ part, door }) => {
+    if (!door) return;
+    const { u, width } = door;
+    const color = arcade ? 0xfff0d2 : 0xed982c;
+    for (const s of [-1, 1]) {
+      const jamb = u + s * (width / 2 + 0.083);
+      part(jamb, y / 2, -reveal / 2, 0.18, y, reveal + 0.15, color, arcade ? 'stone' : 'steel');
+    }
+    part(u, 0.011, -reveal / 2, width, 0.022, reveal + 0.36, 0xb4a286, 'stone');
+  });
 }
 
 const tenants = {

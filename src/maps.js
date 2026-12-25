@@ -47,6 +47,50 @@ const market = cornerShop(villa(12, 35, 13, 7, 4.5), {
   opening: 2.8,
 });
 
+// Replace a solid footprint with four masonry runs. Doors are [centre along
+// x or z, clear width] in world metres; the facade builder reads them too.
+function throughHall(shell, y, doors, fittings) {
+  const { x, z, w, d, h } = shell;
+  const blocks = [];
+  const reveal = 0.4;
+  function run(door, start, end, wall) {
+    const segment = (a, b) => blocks.push(wall((a + b) / 2, b - a));
+    if (!door) return segment(start, end);
+    const [center, width] = door;
+    segment(start, center - width / 2);
+    segment(center + width / 2, end);
+  }
+  for (const s of [-1, 1]) {
+    const u = x + (s * (w - reveal)) / 2;
+    const v = z + (s * (d - reveal)) / 2;
+    run(s > 0 ? doors.south : doors.north, x - w / 2, x + w / 2, (a, b) =>
+      block('masonry', a, v, b, reveal, h),
+    );
+    run(s > 0 ? doors.east : doors.west, z - d / 2 + reveal, z + d / 2 - reveal, (a, b) =>
+      block('masonry', u, a, reveal, b, h),
+    );
+  }
+  return { shell: { ...shell, doors, reveal }, ceiling: { x, z, w, d, y }, blocks: [...blocks, ...fittings] };
+}
+
+// Bypass the exposed pipe bridge via the pump floor. The rotor enclosure
+// splits the flank in two and screens the lower yard from the north gate.
+const pump = throughHall(
+  plant(36, 40, 10, 14, 8, 'PUMP HOUSE'),
+  4.3,
+  { south: [34, 3.2], north: [36.25, 3.2], west: [42, 2.8] },
+  [block('generator', 35.35, 38.1, 4.2, 2.4, 2.5)],
+);
+
+// Cut from the fountain to either courtyard, not through to the hostage.
+// A tiled kiosk and lower sales counter turn the angle between A and B.
+const arcade = throughHall(
+  villa(21, 17, 11, 7, 6.7),
+  3.7,
+  { west: [15.65, 2.6], east: [18.2, 2.8], south: [22.5, 3.4] },
+  [block('kiosk', 19.25, 15.3, 2.55, 2.8, 3.7), block('stall', 19.25, 17.1, 2.55, 0.8, 1.13)],
+);
+
 export const maps = [
   {
     id: 'blackridge',
@@ -64,13 +108,14 @@ export const maps = [
       { id: 'B', x: 34, z: 24 },
     ],
     shop: workshop.shell,
-    ceilings: [workshop.ceiling],
+    hall: pump.shell,
+    ceilings: [workshop.ceiling, pump.ceiling],
     blocks: [
       // Lower yard and the pump hall
       plant(6, 46, 12, 11, 7, 'STORES'),
       crate(16, 44),
       block('baffle', 27, 45, 5, 1, 1.1),
-      plant(36, 40, 10, 14, 8, 'PUMP HOUSE'),
+      ...pump.blocks,
       crate(43, 51, 2.84),
       block('baffle', 6, 36, 6, 1, 1.25),
       crate(28, 35),
@@ -107,7 +152,8 @@ export const maps = [
       { id: 'B', x: 35, z: 19.5 },
     ],
     shop: market.shell,
-    ceilings: [market.ceiling],
+    hall: arcade.shell,
+    ceilings: [market.ceiling, arcade.ceiling],
     blocks: [
       // Promenade
       villa(5, 48, 10, 12, 6.7),
@@ -123,7 +169,7 @@ export const maps = [
       villa(5, 25, 10, 6, 6.9),
       garden(14, 25, 2, 5, 1.28),
       garden(30, 23, 2, 3),
-      villa(21, 17, 11, 7, 6.7),
+      ...arcade.blocks,
       garden(7, 18, 7, 2),
       // Rear courtyards
       villa(4, 10, 7, 5, 4.5),
