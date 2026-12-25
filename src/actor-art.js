@@ -311,16 +311,16 @@ function tailor(parent) {
     }
     if (frame) g.applyQuaternion(frame.rotation).translate(...frame.origin.toArray());
     g.scale(mm, mm, mm);
-    if (c[2]) printed.push({ g, c });
+    if (c[2]) printed.push({ g, c, pattern: g.attributes.uv.clone() });
     else parts.add(g, c, 0, 0, 0);
   }
   function finish() {
     // Append the panels last so their original pattern UVs can be restored
     // in the same order after batch() projects the kit's microscopic textures.
     let count = 0;
-    for (const { g, c } of printed) {
+    for (const { g, c, pattern } of printed) {
       parts.add(g, c, 0, 0, 0);
-      count += g.index.count;
+      count += pattern.count;
     }
     parts.finish();
     const mesh = parent.children.at(-1);
@@ -330,10 +330,10 @@ function tailor(parent) {
     const print = uv.clone();
     let k = uv.count - count;
     for (let i = 0; i < k; i++) print.setXY(i, uv.getX(i) * 0.5, 0.5 + uv.getY(i) * 0.5);
-    for (const { g, c } of printed) {
+    for (const { c, pattern } of printed) {
       const [u, v, w, h] = prints[c[2]];
-      for (const i of g.index.array) {
-        print.setXY(k++, u + w * g.attributes.uv.getX(i), v + h * g.attributes.uv.getY(i));
+      for (let i = 0; i < pattern.count; i++) {
+        print.setXY(k++, u + w * pattern.getX(i), v + h * pattern.getY(i));
       }
     }
     mesh.geometry.setAttribute('uv1', print);
