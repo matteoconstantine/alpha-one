@@ -3,7 +3,7 @@ import { EXIT_RADIUS, SITE_RADIUS } from './sim.js';
 import { skies, lightSite } from './lighting.js';
 import { loadSurfaces, siteMaterial, wetGround } from './surfaces.js';
 import { dressSite } from './scenery.js';
-import { facades, shop } from './buildings.js';
+import { facades, hall, shop } from './buildings.js';
 
 const tau = Math.PI * 2;
 const steel = 0x39464a,
@@ -109,18 +109,6 @@ function ground(scene, map, t, rand, aniso, surfaces, mode) {
       }
     }
   } else {
-    for (const b of map.blocks) {
-      if (b.kind !== 'freight') continue;
-      // The lifting crew lines a container up with four painted corners.
-      ctx.fillStyle = '#eab958bb';
-      for (const u of [-1, 1])
-        for (const v of [-1, 1]) {
-          const x = b.x + u * (b.w / 2 + 0.36),
-            z = b.z + v * (b.d / 2 + 0.36);
-          ctx.fillRect(x, z, -u * 0.89, -v * 0.12);
-          ctx.fillRect(x, z, -u * 0.12, -v * 0.89);
-        }
-    }
     for (let i = 0; i < 32; i++) {
       ctx.save();
       ctx.translate(rand() * w, rand() * d);
@@ -132,13 +120,12 @@ function ground(scene, map, t, rand, aniso, surfaces, mode) {
         }
       ctx.restore();
     }
-    const port = map.id === 'port-ember';
-    const crossing = port ? 42 : 38;
+    const crossing = 38;
     for (let i = 0; i < 10; i++) {
       ctx.fillStyle = `rgba(247,222,167,${0.4 + rand() * 0.25})`;
-      ctx.fillRect((port ? 18 : 15) + i * 1.1, crossing, 0.57, 1.8);
+      ctx.fillRect(15 + i * 1.1, crossing, 0.57, 1.8);
     }
-    for (const x of port ? [21.7, 25.4] : [18.5, 24]) {
+    for (const x of [18.5, 24]) {
       ctx.fillStyle = '#f0cc82a6';
       ctx.fillRect(x, crossing + 2.3, 0.12, 47.75 - crossing);
       ctx.fillRect(x, crossing - 3, 0.12, 2.5);
@@ -444,65 +431,9 @@ function cover(g, b) {
   }
 }
 
-function freight(g, b) {
+function plant(g, b) {
   const { x, z, w, d, h } = b;
-  const tones = [0xa44228, 0xb04824, 0x275961, 0xc6843b, 0x345980, 0xbab8a6];
-  const fleet = ['TIDE LINE', 'MERIDIAN', 'NORD CARGO', 'DELTA', 'ARCTIC', 'Westport'];
-  for (let y = 0; y < h - 0.1; y += 2.6) {
-    const company = Math.floor(g.rand() * tones.length);
-    const paint = tones[company];
-    const stencil = company === 5 ? '#203847' : '#e3dcca';
-    const serial = `XU ${Math.round(50130 + x * 71 + z * 13 + y * 9)}`;
-    g.box(x, y + 1.3, z, w, 2.57, d, paint, 'sheet');
-    facades(g, b, ({ length: l, part, p, label }) => {
-      for (const k of [-1, 1]) {
-        part(0, y + 1.3 + k * 1.2, 0.01, l, 0.14, 0.11, paint);
-        part(k * (l / 2 - 0.08), y + 1.3, 0.025, 0.15, 2.56, 0.11, paint);
-        for (const j of [-1, 1]) part(k * (l / 2 - 0.08), y + 1.3 + j * 1.18, 0.09, 0.09, 0.105, 0.015, ink);
-      }
-      if (l > 3) {
-        label(-l * 0.16, y + 1.52, 0.012, 3.8, fleet[company], null, stencil);
-        label(l / 2 - 1, y + 2, 0.014, 1.35, serial, null, stencil);
-        label(l / 2 - 1.3, y + 1.74, 0.014, 0.75, 'NORTH', null, stencil);
-        // Hazard diamonds, vent slots and edge reflectors give each end a
-        // recognisable profile, even looking obliquely down a container row.
-        const u = l / 2 - 0.8;
-        const diamond = (r, v, tint) =>
-          g.quad(
-            p(u - r, y + 0.82, v),
-            p(u, y + 0.82 - r, v),
-            p(u + r, y + 0.82, v),
-            p(u, y + 0.82 + r, v),
-            tint,
-            'steel',
-          );
-        diamond(0.29, 0.012, 0xe9f0ec);
-        diamond(0.235, 0.018, company % 2 ? 0xf86821 : 0x194b76);
-        for (const side of [-1, 1]) {
-          const vent = side * (l / 2 - 0.36);
-          part(vent, y + 2.26, 0.026, 0.29, 0.16, 0.05, paint);
-          for (const j of [-1, 0, 1]) part(vent, y + 2.26 + j * 0.045, 0.054, 0.21, 0.022, 0.011, ink);
-          part(side * (l / 2 - 0.53), y + 0.098, 0.077, 0.42, 0.041, 0.021, 0xffcb76);
-        }
-      } else {
-        part(0, y + 1.3, 0.012, 0.065, 2.38, 0.04, ink);
-        for (const u of [-0.91, -0.28, 0.28, 0.91]) {
-          part(u, y + 1.3, 0.068, 0.05, 2.42, 0.08, trim);
-          for (const k of [0.32, 1.75, 2.25]) part(u, y + k, 0.11, 0.14, 0.09, 0.08, steel);
-          part(u + 0.1, y + 0.81, 0.125, 0.28, 0.04, 0.04, trim);
-        }
-        part(0.59, y + 1.88, 0.024, 0.4, 0.31, 0.04, yellow);
-        label(-0.59, y + 1.98, 0.028, 0.57, serial, null, stencil);
-        for (let k = 0; k < 3; k++)
-          part(-0.59, y + 1.81 - k * 0.06, 0.027, 0.41 - k * 0.061, 0.024, 0.04, 0xf4efdb);
-      }
-    });
-  }
-}
-
-function plant(g, b, port) {
-  const { x, z, w, d, h } = b;
-  const accent = port ? 0x9c3720 : 0xe47726;
+  const accent = 0xe47726;
   const paint = g.rand() < 0.45 ? 0x597679 : 0x839196;
   g.box(x, h / 2, z, w, h, d, paint, 'sheet');
   g.box(x, 1.05, z, w + 0.06, 2.1, d + 0.06, 0xb8b5ad, 'concrete');
@@ -528,7 +459,7 @@ function plant(g, b, port) {
     part(center, 3.33, 0.18, 1.1, 0.09, 0.25, 0xffedbe, 'light');
     const panel = Math.min(2.6, l * 0.38);
     part(l * 0.29, 2.63, 0.055, panel + 0.09, panel / 4 + 0.1, 0.1, ink);
-    label(l * 0.29, 2.63, 0.11, panel, b.name, port ? '#792f1e' : '#21463d', '#f3ebce');
+    label(l * 0.29, 2.63, 0.11, panel, b.name, '#21463d', '#f3ebce');
     // Fluted utility cabinet, shielded service conduits and status lights.
     const service = l * 0.3;
     part(service, 1.14, 0.08, 0.84, 1.16, 0.16, 0x97a1a1);
@@ -797,18 +728,16 @@ function fountain(g, b) {
 }
 
 function perimeter(g, { width: w, depth: d, id }) {
-  const coast = id === 'sunfall',
-    pine = id === 'blackridge';
+  const pine = id === 'blackridge';
   const edge = { x: w / 2, z: d / 2, w, d };
   g.box(w / 2, -1, d / 2, 230, 0.5, 230, pine ? 0x40553d : 0x237995, 'distant');
   facades(g, edge, ({ length: l, part, p, nz }) => {
-    const high = pine || nz;
-    const h = high ? (coast ? 2.3 : 2.7) : 1.05;
-    part(0, h / 2, 0.28, l + 0.55, h, 0.56, coast ? 0xffedce : 0x8d9292, coast ? 'stucco' : 'concrete');
-    part(0, h, 0.28, l + 0.62, 0.14, 0.72, coast ? 0xc36b48 : steel);
+    const h = pine ? 2.7 : nz ? 2.3 : 1.05;
+    part(0, h / 2, 0.28, l + 0.55, h, 0.56, pine ? 0x8d9292 : 0xffedce, pine ? 'concrete' : 'stucco');
+    part(0, h, 0.28, l + 0.62, 0.14, 0.72, pine ? steel : 0xc36b48);
     for (let u = -l / 2; u < l / 2; u += 4) {
-      part(u, h / 2, 0.26, 0.33, h + 0.38, 0.71, coast ? 0xfff9e5 : 0x626b70);
-      if (coast) {
+      part(u, h / 2, 0.26, 0.33, h + 0.38, 0.71, pine ? 0x626b70 : 0xfff9e5);
+      if (!pine) {
         if (g.rand() > 0.5) palm(g, ...p(u, 0, 3), 6 + g.rand() * 4);
       } else {
         part(u, h + 0.5, 0.32, 0.09, 1, 0.09, steel);
@@ -820,8 +749,8 @@ function perimeter(g, { width: w, depth: d, id }) {
         }
       }
     }
-    if (!coast) for (const y of [0.54, 0.95]) part(0, h + y, 0.32, l, 0.047, 0.047, steel);
     if (pine) {
+      for (const y of [0.54, 0.95]) part(0, h + y, 0.32, l, 0.047, 0.047, steel);
       for (let j = 0; j < 54; j++) {
         const [x, , z] = p((g.rand() - 0.5) * (l + 30), 0, 2 + g.rand() * 19);
         const h = 7 + g.rand() * 12;
@@ -848,32 +777,30 @@ function perimeter(g, { width: w, depth: d, id }) {
       for (let i = 0; i < 8; i++) {
         const u = i * 7 - 21,
           h = 3 + g.rand() * 7;
-        part(u, h / 2, 12, 7, h, 7, coast ? 0xffdeb0 : 0x4c636b, 'distant');
-        part(u, h, 12, 7.3, 0.44, 7.3, coast ? 0xbf6240 : steel, 'distant');
+        part(u, h / 2, 12, 7, h, 7, 0xffdeb0, 'distant');
+        part(u, h, 12, 7.3, 0.44, 7.3, 0xbf6240, 'distant');
         for (const k of [-2, 0, 2]) part(u + k, h - 1.5, 8.49, 1, 1.5, 0.05, ink, 'distant');
       }
     }
   });
-  if (pine || coast) {
-    // Layered, irregular ridgelines, each with a continuous silhouette.
-    for (const radius of [68, 53]) {
-      const ridge = [];
-      for (let i = 0; i < 320; i++) {
-        const a = (i * tau) / 320;
-        const crest =
-          22 + Math.sin(5 * a + radius) * 8 + Math.sin(17 * a) * 3 + Math.sin(38 * a) + g.rand() * 1.7;
-        ridge.push([
-          w / 2 + Math.sin(a) * radius,
-          (crest * (pine ? 1 : 0.24) * radius) / 68,
-          d / 2 + Math.cos(a) * radius,
-        ]);
-      }
-      ridge.forEach((p, i) => {
-        const q = ridge[(i + 1) % ridge.length];
-        const base = ([x, , z]) => [x * 0.88 + w * 0.06, -1, z * 0.88 + d * 0.06];
-        g.quad(base(p), base(q), q, p, pine ? 0x354b53 : 0x647573, 'distant');
-      });
+  // Layered, irregular ridgelines, each with a continuous silhouette.
+  for (const radius of [68, 53]) {
+    const ridge = [];
+    for (let i = 0; i < 320; i++) {
+      const a = (i * tau) / 320;
+      const crest =
+        22 + Math.sin(5 * a + radius) * 8 + Math.sin(17 * a) * 3 + Math.sin(38 * a) + g.rand() * 1.7;
+      ridge.push([
+        w / 2 + Math.sin(a) * radius,
+        (crest * (pine ? 1 : 0.24) * radius) / 68,
+        d / 2 + Math.cos(a) * radius,
+      ]);
     }
+    ridge.forEach((p, i) => {
+      const q = ridge[(i + 1) % ridge.length];
+      const base = ([x, , z]) => [x * 0.88 + w * 0.06, -1, z * 0.88 + d * 0.06];
+      g.quad(base(p), base(q), q, p, pine ? 0x354b53 : 0x647573, 'distant');
+    });
   }
 }
 
@@ -927,32 +854,6 @@ function hydro(g) {
   }
 }
 
-function crane(g, x, z, s) {
-  const red = 0xcb4b24;
-  const p = (a, y, b = 0) => [x + a * s, y, z + b];
-  for (const k of [-1, 1]) {
-    for (const a of [-4, 4]) {
-      g.rod(p(a, 0, k * 4), p(0, 16, k), 0.52, red, 0.41, 6);
-      g.rod(p(a, 0, k * 4), p(-a, 8, k * 2.5), 0.16, red);
-    }
-    for (const y of [15, 17]) g.rod(p(-9, y, k), p(27, y, k), 0.31, red);
-    for (let i = -9; i < 27; i += 2)
-      g.rod(
-        p(i, 16 + Math.sin((Math.PI * i) / 2), k),
-        p(i + 2, 16 - Math.sin((Math.PI * i) / 2), k),
-        0.14,
-        red,
-      );
-    g.rod(p(-1, 15, k), p(-1, 24, k), 0.45, red);
-    for (const a of [-9, 14, 26]) g.rod(p(-1, 24, k), p(a, 17, k), 0.073, ink);
-    g.rod(p(18, 15, k), p(18, 9, k), 0.051, ink);
-  }
-  g.box(...p(18, 9), 1, 0.66, 3, yellow);
-  g.box(...p(-5, 17.3), 6.5, 3.3, 4, 0xe6d8b4, 'sheet');
-  g.box(...p(4, 14), 2, 2, 2.5, 0xffc568);
-  g.box(...p(4, 14.23), 2.1, 1, 2.6, ink);
-}
-
 export async function buildWorld(scene, map, renderer, hands, hdr, mode = 'rescue') {
   const rand = random(23047);
   const t = skies[map.id];
@@ -961,18 +862,14 @@ export async function buildWorld(scene, map, renderer, hands, hdr, mode = 'rescu
   const lights = lightSite(renderer, scene, hands, map, surfaces.panorama, hdr);
   const resizeWater = ground(scene, map, t, rand, aniso, surfaces, mode);
   const g = geometry(scene, rand, aniso, surfaces);
-  const port = map.id === 'port-ember';
   let villaNumber = 0;
   for (const b of map.blocks) {
     switch (b.kind) {
       case 'plant':
-        plant(g, b, port);
+        plant(g, b);
         break;
       case 'villa':
         villa(g, b, ++villaNumber);
-        break;
-      case 'freight':
-        freight(g, b);
         break;
       case 'garden':
         garden(g, b);
@@ -980,27 +877,22 @@ export async function buildWorld(scene, map, renderer, hands, hdr, mode = 'rescu
       case 'fountain':
         fountain(g, b);
         break;
-      case 'wall':
-      case 'counter':
-        break; // shop() below builds the whole corner from these footprints
       case 'tank':
         hydro(g);
         break;
-      default:
+      case 'baffle':
+      case 'crate':
         cover(g, b);
+        break;
     }
   }
   shop(g, map);
+  hall(g, map);
   const room = map.ceilings[0];
   const overhead = new THREE.PointLight(0xffe7c0, 7.5, 4.5);
   overhead.position.set(room.x, room.y - 0.32, room.z);
   scene.add(overhead);
   perimeter(g, map);
-  if (port) {
-    crane(g, 53, 14, -1);
-    crane(g, -6, 22, 1);
-    crane(g, 53, 49, -1);
-  }
   dressSite(map, g);
   g.finish();
   return { lights, resizeWater };

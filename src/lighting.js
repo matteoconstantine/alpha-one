@@ -6,32 +6,17 @@ export const skies = {
   blackridge: {
     clouds: 'mist',
     rotation: 2.45,
-    fog: 0.011,
-    haze: 0x97a8a7,
-    shafts: 0.006,
-    sun: [-0.88, 1.09, 0.58],
-    sunlight: 0xffe4c0,
-    power: 3.35,
-    zenith: 0x527592,
-    horizon: 0xc5d3d2,
-    bounce: 0x897d6a,
-    wet: 0.34,
-    exposure: 0.93,
-  },
-  'port-ember': {
-    clouds: 'clouds',
-    rotation: 0.18,
-    fog: 0.0114,
-    haze: 0xb9c1bf,
-    shafts: 0.004,
-    sun: [0.83, 0.92, 0.49],
-    sunlight: 0xffdbaf,
-    power: 3.65,
-    zenith: 0x547a96,
-    horizon: 0xe6d4ba,
-    bounce: 0x948374,
-    wet: 0.27,
-    exposure: 0.94,
+    fog: 0.013,
+    haze: 0x839fac,
+    shafts: 0.012,
+    sun: [-0.62, 0.73, -1],
+    sunlight: 0xffd09a,
+    power: 4.35,
+    zenith: 0x365570,
+    horizon: 0x9eb5bf,
+    bounce: 0x748086,
+    wet: 0.45,
+    exposure: 0.96,
   },
   sunfall: {
     clouds: 'clouds',
@@ -39,14 +24,14 @@ export const skies = {
     fog: 0.009,
     haze: 0xb6d1d7,
     shafts: 0.003,
-    sun: [-0.85, 1.45, 0.51],
-    sunlight: 0xffebca,
-    power: 3.95,
-    zenith: 0x337fb3,
+    sun: [-1, 1.08, 0.44],
+    sunlight: 0xffe2af,
+    power: 4.65,
+    zenith: 0x0067ab,
     horizon: 0xc3e0ea,
     bounce: 0xcba878,
     wet: 0.04,
-    exposure: 0.87,
+    exposure: 0.89,
   },
 };
 
@@ -122,7 +107,7 @@ export function lightSite(renderer, scene, hands, map, panorama, hdr) {
       pmrem.dispose();
     }
   }
-  scene.environmentIntensity = 0.68;
+  scene.environmentIntensity = 0.76;
   hands.environmentIntensity = 0.78;
   const sun = new T.DirectionalLight(t.sunlight, t.power);
   sun.target.position.set(map.width / 2, 2, map.depth / 2);
@@ -139,6 +124,9 @@ export function lightSite(renderer, scene, hands, map, panorama, hdr) {
     sun,
     direction,
     haze: t.shafts,
+    drift(elapsed) {
+      dome.material.uniforms.arc.value = t.rotation + elapsed * 0.0018;
+    },
     setShadowSize(size) {
       sun.castShadow = size > 0;
       if (shadow.mapSize.x === size) return;

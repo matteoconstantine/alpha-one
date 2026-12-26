@@ -3,7 +3,6 @@ const block = (kind, x, z, w, d, h) => ({ x, z, w, d, h, kind });
 const points = (...pairs) => pairs.map(([x, z]) => ({ x, z }));
 const crate = (x, z, h = 1.42) => block('crate', x, z, 1.8, 1.8, h);
 const plant = (x, z, w, d, h, name) => ({ ...block('plant', x, z, w, d, h), name });
-const freight = (x, z, w, d, stacks = 1) => block('freight', x, z, w, d, 2.6 * stacks);
 const villa = (x, z, w, d, h) => block('villa', x, z, w, d, h);
 const garden = (x, z, w, d, h = 1) => block('garden', x, z, w, d, h);
 
@@ -40,14 +39,6 @@ const workshop = cornerShop(plant(12, 29, 11, 8, 5.4), {
   entry: 3.2,
   opening: 2.6,
 });
-const dispatch = cornerShop(plant(32, 39, 11.5, 2.5, 5.2), {
-  span: 5.9,
-  depth: 2.2,
-  y: 2.85,
-  entry: 2.55,
-  opening: 1.86,
-  side: -1,
-});
 const market = cornerShop(villa(12, 35, 13, 7, 4.5), {
   span: 7.4,
   depth: 5.8,
@@ -55,6 +46,50 @@ const market = cornerShop(villa(12, 35, 13, 7, 4.5), {
   entry: 3.3,
   opening: 2.8,
 });
+
+// Replace a solid footprint with four masonry runs. Doors are [centre along
+// x or z, clear width] in world metres; the facade builder reads them too.
+function throughHall(shell, y, doors, fittings) {
+  const { x, z, w, d, h } = shell;
+  const blocks = [];
+  const reveal = 0.4;
+  function run(door, start, end, wall) {
+    const segment = (a, b) => blocks.push(wall((a + b) / 2, b - a));
+    if (!door) return segment(start, end);
+    const [center, width] = door;
+    segment(start, center - width / 2);
+    segment(center + width / 2, end);
+  }
+  for (const s of [-1, 1]) {
+    const u = x + (s * (w - reveal)) / 2;
+    const v = z + (s * (d - reveal)) / 2;
+    run(s > 0 ? doors.south : doors.north, x - w / 2, x + w / 2, (a, b) =>
+      block('masonry', a, v, b, reveal, h),
+    );
+    run(s > 0 ? doors.east : doors.west, z - d / 2 + reveal, z + d / 2 - reveal, (a, b) =>
+      block('masonry', u, a, reveal, b, h),
+    );
+  }
+  return { shell: { ...shell, doors, reveal }, ceiling: { x, z, w, d, y }, blocks: [...blocks, ...fittings] };
+}
+
+// Bypass the exposed pipe bridge via the pump floor. The rotor enclosure
+// splits the flank in two and screens the lower yard from the north gate.
+const pump = throughHall(
+  plant(36, 40, 10, 14, 8, 'PUMP HOUSE'),
+  4.3,
+  { south: [34, 3.2], north: [36.25, 3.2], west: [42, 2.8] },
+  [block('generator', 35.35, 38.1, 4.2, 2.4, 2.5)],
+);
+
+// Cut from the fountain to either courtyard, not through to the hostage.
+// A tiled kiosk and lower sales counter turn the angle between A and B.
+const arcade = throughHall(
+  villa(21, 17, 11, 7, 6.7),
+  3.7,
+  { west: [15.65, 2.6], east: [18.2, 2.8], south: [22.5, 3.4] },
+  [block('kiosk', 19.25, 15.3, 2.55, 2.8, 3.7), block('stall', 19.25, 17.1, 2.55, 0.8, 1.13)],
+);
 
 export const maps = [
   {
@@ -73,13 +108,17 @@ export const maps = [
       { id: 'B', x: 34, z: 24 },
     ],
     shop: workshop.shell,
-    ceilings: [workshop.ceiling],
+    hall: pump.shell,
+    ceilings: [
+      { ...workshop.ceiling, name: 'Tram depot' },
+      { ...pump.ceiling, name: 'Pump house' },
+    ],
     blocks: [
       // Lower yard and the pump hall
       plant(6, 46, 12, 11, 7, 'STORES'),
       crate(16, 44),
       block('baffle', 27, 45, 5, 1, 1.1),
-      plant(36, 40, 10, 14, 8, 'PUMP HOUSE'),
+      ...pump.blocks,
       crate(43, 51, 2.84),
       block('baffle', 6, 36, 6, 1, 1.25),
       crate(28, 35),
@@ -101,53 +140,6 @@ export const maps = [
     ],
   },
   {
-    id: 'port-ember',
-    name: 'Port Ember',
-    climate: 'Temperate',
-    district: 'North Sea docks',
-    width: 48,
-    depth: 56,
-    spawn: points([23, 50], [20, 46], [26, 46], [13, 52], [33, 52]),
-    enemySpawn: points([11, 5], [19, 10], [26, 5], [34, 7], [43, 6]),
-    hostage: { x: 30, z: 4 },
-    exit: { x: 23, z: 52 },
-    sites: [
-      { id: 'A', x: 11, z: 24.5 },
-      { id: 'B', x: 30, z: 20 },
-    ],
-    shop: dispatch.shell,
-    ceilings: [dispatch.ceiling],
-    blocks: [
-      // Quay-side loading apron
-      plant(5, 47, 10, 14, 6, 'COLD STORE'),
-      freight(16, 43, 2.5, 11.5, 2),
-      crate(20, 44),
-      freight(34, 47, 11.5, 2.5),
-      freight(45, 43, 2.5, 11.5, 2),
-      ...dispatch.blocks,
-      crate(40, 40, 2.84),
-      // East-west crossings between the stacks
-      freight(8, 34, 11.5, 2.5),
-      freight(21, 31, 2.5, 11.5),
-      freight(28, 29, 2.5, 9, 2),
-      block('baffle', 37, 33, 5, 1, 1.2),
-      freight(42, 27, 11.5, 2.5, 2),
-      crate(16, 28, 2.84),
-      freight(6, 23, 2.5, 11.5, 2),
-      freight(15, 20, 11.5, 2.5, 2),
-      crate(24, 21),
-      freight(35, 19, 2.5, 9),
-      crate(40, 21),
-      // Customs shed
-      plant(43, 15, 10, 10, 7, 'CUSTOMS'),
-      freight(26, 14, 9, 2.5),
-      freight(14, 10, 2.5, 11.5),
-      block('baffle', 5, 11, 4, 1, 1.2),
-      freight(22, 6, 2.5, 8, 2),
-      crate(30, 8, 2.84),
-    ],
-  },
-  {
     id: 'sunfall',
     name: 'Sunfall',
     climate: 'Subtropical',
@@ -163,7 +155,11 @@ export const maps = [
       { id: 'B', x: 35, z: 19.5 },
     ],
     shop: market.shell,
-    ceilings: [market.ceiling],
+    hall: arcade.shell,
+    ceilings: [
+      { ...market.ceiling, name: 'Market' },
+      { ...arcade.ceiling, name: 'Arcade' },
+    ],
     blocks: [
       // Promenade
       villa(5, 48, 10, 12, 6.7),
@@ -179,7 +175,7 @@ export const maps = [
       villa(5, 25, 10, 6, 6.9),
       garden(14, 25, 2, 5, 1.28),
       garden(30, 23, 2, 3),
-      villa(21, 17, 11, 7, 6.7),
+      ...arcade.blocks,
       garden(7, 18, 7, 2),
       // Rear courtyards
       villa(4, 10, 7, 5, 4.5),
@@ -212,31 +208,6 @@ export const skylines = {
     tower(6, 68, 13, 8, 19, 'mill'),
     tower(-17, 49, 9, 7, 15, 'lodge'),
     tower(-22, 21, 8, 12, 16, 'lodge'),
-  ],
-  'port-ember': [
-    // Financial district across the bridge; shorter buildings at the water
-    tower(-29, -29, 12, 10, 24, 'wharf'),
-    tower(-17, -36, 8, 11, 36, 'glass'),
-    tower(-8, -30, 8, 8, 17, 'mill'),
-    tower(2, -29, 10, 8, 26, 'wharf'),
-    tower(12, -39, 11, 10, 34, 'glass'),
-    tower(14, -28, 7, 7, 20, 'wharf'),
-    tower(23, -31, 8, 9, 43, 'glass'),
-    tower(35, -28, 11, 8, 24, 'wharf'),
-    tower(42, -38, 8, 9, 35, 'glass'),
-    tower(51, -32, 7, 7, 19, 'mill'),
-    tower(60, -31, 9, 9, 39, 'glass'),
-    tower(71, -39, 10, 9, 30, 'wharf'),
-    tower(85, 1, 9, 12, 28, 'wharf'),
-    tower(82, 15, 9, 10, 22, 'mill'),
-    tower(78, 62, 9, 9, 27, 'wharf'),
-    tower(51, 83, 10, 9, 32, 'glass'),
-    tower(40, 78, 9, 9, 21, 'wharf'),
-    tower(28, 80, 10, 8, 25, 'mill'),
-    tower(-9, 77, 12, 10, 23, 'wharf'),
-    tower(-32, 54, 9, 11, 36, 'glass'),
-    tower(-36, 42, 8, 8, 26, 'wharf'),
-    tower(-33, 2, 8, 12, 18, 'mill'),
   ],
   sunfall: [
     // Leave a break in the hotels for the observation wheel and the marina

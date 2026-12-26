@@ -64,8 +64,6 @@ function antenna(g, x, y, z, h) {
 const finishes = {
   mill: { wall: 0x777b76, trim: 0x9b9b8f, glass: 0x354446 },
   lodge: { wall: 0xc3af91, trim: 0x684632, glass: 0x475452 },
-  glass: { wall: 0x40494d, trim: 0x737976, glass: 0x557082 },
-  wharf: { wall: 0x764f42, trim: 0xa07e62, glass: 0x373a41 },
   terrace: { wall: 0xc3c6ae, trim: 0xfff7e1, glass: 0x4c737a },
   deco: { wall: 0xe1a474, trim: 0xffeed5, glass: 0x466776 },
 };
@@ -96,7 +94,7 @@ function highRise(g, map, { x, z, w, d, h, style }) {
       gap = (width - 0.7) / bays;
     for (let i = 0; i < floors; i++) {
       const y = 4 + (i + 0.5) * pitch;
-      const open = g.rand() < (map.id === 'port-ember' ? 0.16 : 0.04);
+      const open = g.rand() < 0.04;
       f.panel(0, y, v + 0.025, width - 0.5, pitch * 0.72, glass);
       for (let j = 0; j < bays; j++) {
         const u = (j - bays / 2 + 0.5) * gap;
@@ -131,14 +129,13 @@ function highRise(g, map, { x, z, w, d, h, style }) {
       mass.box(0, h + 0.02, edge, w + 1.78, 0.31, 0.18, 0x443a32, 'distant');
     }
     mass.box(-w * 0.21, h + 1.6, -0.8, 0.75, 3.6, 0.83, 0x774d39, 'distant');
-  } else if (style === 'glass' || style === 'deco') {
+  } else if (style === 'deco') {
     // Recess the penthouse, with a shaded reveal between tiers.
     for (let i = 0; i < 3; i++) {
       const k = 0.83 - i * 0.2;
       mass.box(0, h + i * 1.65 + 0.82, 0, w * k, 1.67, d * k, trim, 'distant');
       mass.box(0, h + i * 1.65 + 1.42, 0, w * k + 0.1, 0.16, d * k + 0.1, iron, 'distant');
     }
-    if (!hotel) antenna(g, x, h + 4.9, z, 5);
   } else {
     mass.box(-w * 0.12, h + 0.95, 0, w * 0.62, 1.9, d * 0.55, wall, 'distant');
     if (style === 'mill') {
@@ -401,7 +398,6 @@ function quays(g, { width: w, depth: d }, apron, tint) {
 }
 
 // A flared hull lofted between stations, from square stern to fine bow.
-// The freighter and sailing yachts share only this waterline construction.
 function hull(g, f, length, width, deck, paint, trim) {
   const stations = [
     [-0.5, 0.4],
@@ -425,255 +421,6 @@ function hull(g, f, length, width, deck, paint, trim) {
   }
   for (const i of [0, stations.length - 1])
     g.quad(at(i, -1, false), at(i, 1, false), at(i, 1, true), at(i, -1, true), paint, 'steel');
-}
-
-function crossing(g) {
-  const f = frame(g, 17, -19);
-  f.box(0, -0.4, -15, 132, 1.2, 23, iron, 'distant');
-  f.box(0, 12.35, 0, 108, 1.32, 4.76, iron, 'distant');
-  f.box(0, 12.95, 2.42, 108, 0.12, 0.14, 0xf6b476, 'light');
-  for (const u of [-53, -26, 26, 53]) {
-    f.box(u, 5.5, 0, 3.6, 13, 4.1, 0x64636c, 'distant');
-    f.box(u, 11.4, 0, 6.4, 1.52, 4.8, 0x8c9096, 'distant');
-    if (Math.abs(u) > 26) continue;
-    for (const side of [-1, 1]) {
-      beam(g, f.point(u + side * 2.3, 12, 0), f.point(u, 30.45, 0), 1.12, 0xddd8ca, 'distant');
-      beam(g, f.point(u, 12, side * 2.13), f.point(u, 30.45, side * 2.13), 1.06, 0xddd8ca, 'distant');
-    }
-    for (const y of [22, 28, 30.5]) f.box(u, y, 0, 1.44, 0.53, 5.6, rust, 'distant');
-    f.box(u, 31, 0, 0.44, 0.68, 0.44, 0xff3820, 'light');
-  }
-  // The two main cables sag between saddles; short side spans descend
-  // to the anchor piers. Beaded lights follow the actual cable path.
-  for (const v of [-2.13, 2.13]) {
-    const cable = (u) => {
-      const t = Math.min(Math.abs(u), 52 - Math.abs(u)) / 26;
-      return f.point(u, 15.45 + 14.66 * t * t, v);
-    };
-    for (let u = -52; u < 52; u += 2) {
-      const a = cable(u);
-      beam(g, a, cable(u + 2), 0.18, 0xb76641, 'distant');
-      beam(g, a, f.point(u, 12.9, v), 0.063, zinc, 'distant');
-      if (v > 0) f.box(u, a[1], v + 0.1, 0.24, 0.24, 0.24, 0xffc385, 'light');
-    }
-  }
-  for (let u = -52; u <= 52; u += 4) {
-    f.box(u, 13.7, 2.1, 0.1, 1.6, 0.1, iron, 'distant');
-    f.box(u, 14.5, 2.1, 0.47, 0.19, 0.36, 0xffaf57, 'light');
-  }
-  f.sign(5.5, 12.4, 2.58, 8.4, 'PORT  EMBER', '#291d28', '#ffab68');
-}
-
-function freighter(g) {
-  const f = frame(g, -18, 27, tau / 4);
-  hull(g, f, 57, 10.8, 3.4, 0x23425b, rust);
-  const colors = [0x317477, 0xbb5838, 0xbdb793, 0x3c5d81, 0xa13921, 0xd9933f];
-  for (const u of [-10.7, -0.45, 9.8]) {
-    for (let row = 0; row < 4; row++) {
-      const v = (row - 1.5) * 2.45;
-      const height = 1 + Math.floor(g.rand() * 3);
-      for (let i = 0; i < height; i++) {
-        const paint = colors[Math.floor(g.rand() * colors.length)];
-        const y = 4.56 + i * 2.32;
-        g.box(...f.point(u, y, v), 2.39, 2.29, 10.1, paint, 'sheet');
-        f.box(u, y + 1.05, v, 10.16, 0.19, 2.44, paint);
-        for (const s of [-1, 1]) f.box(u + s * 4.96, y, v, 0.24, 2.29, 2.44, paint);
-      }
-    }
-  }
-  // Aft deckhouse with an overhanging glazed wheelhouse and an orange lifeboat.
-  f.box(-19.8, 7.1, 0, 7.2, 7.4, 7.8, 0xe8d9b6, 'distant');
-  f.box(-19.8, 10.7, 0, 8, 0.39, 10.4, rust);
-  f.box(-19.8, 11.72, 0, 7.7, 1.75, 9.6, 0x253c51, 'glass');
-  f.box(-19.8, 12.68, 0, 8.2, 0.24, 10, ivory);
-  for (let i = -3; i <= 3; i++) f.box(i - 19.8, 11.7, 4.8, 0.09, 1.78, 0.13, zinc);
-  for (const y of [6.5, 8]) {
-    for (let i = -2; i <= 2; i++) f.panel(i * 1.24 - 19.8, y, 3.93, 0.68, 0.63, ink, 'glass');
-  }
-  rail(f, -23.7, -15.9, 10.88, 5, ivory);
-  f.sign(-19.8, 9.47, 4, 4.7, 'MERIDIAN', '#21354c', '#ffe8bd');
-  f.box(-19.8, 4.32, 4.66, 4.4, 0.24, 1.6, iron);
-  g.instance('steel', 'sphere', 0xfc5e20, ...f.point(-19.8, 4.96, 4.71), 4.18, 1.25, 1.53);
-  antenna(g, -17, 12.78, 45, 5.9);
-  for (const [y, h, tint] of [
-    [14.1, 2.65, rust],
-    [15.8, 0.88, ink],
-  ]) {
-    f.box(-21.8, y, -1, 2.1, h, 3.1, tint);
-  }
-  f.box(21, 6.9, 0, 0.24, 7, 0.24, ivory);
-  f.box(21, 9.2, 0, 0.22, 0.2, 3.6, ivory);
-  f.box(21, 10.44, 0, 0.2, 0.23, 0.2, 0xff5a40, 'light');
-  for (const v of [-1.8, 1.8]) beam(g, f.point(18.6, 3.4, v), f.point(21, 9.2, v), 0.07, ink);
-}
-
-function deliveryTruck(g, x, z, paint) {
-  const f = frame(g, x, z, x < 0 ? 0 : Math.PI);
-  f.box(0, 0.81, 0, 2.11, 0.49, 8.5, ink);
-  f.box(0, 2.36, -1.4, 2.43, 2.71, 5.59, 0xd2dbd3, 'sheet');
-  f.box(0, 3.72, -1.4, 2.5, 0.11, 5.7, zinc);
-  f.box(0, 1.5, 2.89, 2.4, 1.06, 2.64, paint);
-  f.box(0, 2.5, 2.8, 2.33, 1.18, 2.45, 0x21334a, 'glass');
-  f.box(0, 3.17, 2.8, 2.44, 0.25, 2.62, paint);
-  f.box(0, 3.36, 2.4, 2.03, 0.32, 1.65, paint);
-  f.box(0, 0.74, 4.21, 2.46, 0.24, 0.32, zinc);
-  f.box(0, 1.35, 4.23, 1.37, 0.8, 0.08, ink);
-  for (let i = 0; i < 5; i++) f.box(0, 1.06 + 0.14 * i, 4.28, 1.26, 0.041, 0.04, zinc);
-  for (const side of [-1, 1]) {
-    for (const v of [-3.17, -2.04, 3.21]) {
-      const axle = (u) => f.point(side * u, 0.51, v);
-      beam(g, axle(0.88), axle(1.24), 1.02, 0x101822, 'steel', 'cylinder');
-      beam(g, axle(1.24), axle(1.27), 0.61, zinc, 'steel', 'cylinder');
-      beam(g, axle(1.27), axle(1.3), 0.23, iron, 'steel', 'cylinder');
-    }
-    for (const v of [1.7, 2.36, 3.97]) f.box(side * 1.14, 2.52, v, 0.09, 1.2, 0.09, paint);
-    f.box(side * 1.23, 1.26, -1.4, 0.07, 0.19, 5.54, paint);
-    f.box(side * 1.3, 2.77, 3.69, 0.36, 0.05, 0.07, iron);
-    f.box(side * 1.44, 2.61, 3.69, 0.15, 0.44, 0.17, ink);
-    f.box(side * 0.97, 1.16, 4.23, 0.31, 0.23, 0.09, ivory, 'light');
-    f.box(side * 0.91, 3.29, 3.96, 0.27, 0.12, 0.17, amber, 'light');
-  }
-  const side = frame(g, x, z, x < 0 ? tau / 4 : -tau / 4);
-  side.sign(1.4, 2.6, 1.29, 3.4, 'NORD CARGO', '#213644', '#abccca');
-}
-
-// Match the existing crane pivots and the local x direction of their jibs.
-function craneRig(g, x, z, direction, id) {
-  const f = frame(g, x, z),
-    s = direction;
-  f.box(9 * s, 14.8, 1.46, 36, 0.19, 0.63, iron);
-  rail(f, s === 1 ? -9 : -27, s === 1 ? 27 : 9, 14.89, 1.74, amber, 2.4);
-  f.sign(-5 * s, 17.39, 2.1, 5.2, id, '#231f2a', '#ffa728');
-  f.box(-5 * s, 19, 0, 6.62, 0.16, 4.16, iron);
-  // Box in the ends of the open truss and turn the service cable over
-  // a sheave. The smaller auxiliary hook hangs clear of the container lift.
-  for (const u of [-9 * s, 27 * s]) f.box(u, 16, 0, 0.41, 2.54, 2.58, rust);
-  for (let i = -8; i < 27; i += 4) f.box(i * s, 15, 0, 0.24, 0.28, 2.24, rust);
-  const tip = 26.32 * s,
-    drop = s === 1 ? 11.3 : 12.5;
-  beam(g, f.point(tip, 15.7, -1.32), f.point(tip, 15.7, 1.32), 1.19, ink, 'steel', 'cylinder');
-  beam(g, f.point(tip, 15.7, -1.36), f.point(tip, 15.7, 1.36), 0.63, amber, 'steel', 'cylinder');
-  f.box(tip, drop, 0, 0.76, 0.74, 0.52, amber);
-  f.box(tip, drop, 0, 0.79, 0.18, 0.54, ink);
-  for (const k of [-1, 1]) beam(g, f.point(tip + k * 0.49, 15.7), f.point(tip + k * 0.24, drop), 0.073, ink);
-  const hook = [
-    [0, 0.3],
-    [0, 0.52],
-    [0.22, 0.73],
-    [0.13, 0.96],
-    [-0.16, 0.96],
-    [-0.27, 0.73],
-  ];
-  const bend = ([u, y]) => f.point(tip + u, drop - y);
-  for (let i = 1; i < hook.length; i++) beam(g, bend(hook[i - 1]), bend(hook[i]), 0.135, iron);
-  for (const v of [-1, 1]) {
-    f.box(-s, 24.25, v, 0.54, 0.6, 0.54, ink);
-    f.box(-s, 24.68, v, 0.34, 0.34, 0.34, 0xff391d, 'light');
-    f.box(27 * s, 17.35, v, 0.27, 0.32, 0.26, 0xff5631, 'light');
-    for (let i = 1; i <= 26; i += 5) {
-      f.box(i * s, 14.66, v, 1.1, 0.29, 0.57, iron);
-      f.box(i * s, 14.5, v, 0.88, 0.09, 0.47, 0xffdc95, 'light');
-    }
-  }
-  // Rail trolley and suspended spreader, above the stacks.
-  f.box(18 * s, 14.85, 0, 3.5, 0.55, 3, amber);
-  f.box(18 * s, 14.45, 0, 2.3, 0.38, 1.5, ink);
-  f.box(18 * s, 8.74, 0, 3.62, 0.24, 0.72, iron);
-  for (const k of [-1, 1]) {
-    const u = 18 * s + k * 1.46;
-    f.box(u, 8.69, 0, 0.51, 0.42, 3.03, amber);
-    for (const v of [-1.3, 1.3]) {
-      beam(g, f.point(u, 8.81, v), f.point(18 * s + k * 1.24, 14.72, v), 0.046, ink);
-      f.box(u, 8.4, v, 0.43, 0.28, 0.33, ink);
-      f.box(u, 8.38, v * 1.13, 0.26, 0.12, 0.06, coral, 'light');
-    }
-  }
-}
-
-function refinery(g) {
-  // A separate shore behind the east cranes. The silos sit below the
-  // crane counterweights; taller stacks are staggered in the gaps.
-  g.box(76, -0.38, 28, 22, 1.5, 66, 0x454055, 'distant');
-  const f = frame(g, 69, 28, -tau / 4);
-  for (const u of [-7, 0, 7]) {
-    const tank = (y, d, h, tint) => g.instance('distant', 'cylinder', tint, ...f.point(u, y), d, h, d);
-    tank(5.4, 6.3, 10.8, 0xa89487);
-    tank(9.55, 6.36, 1.35, rust);
-    for (const y of [2, 4.4, 8.75, 10.7]) tank(y, 6.46, 0.18, iron);
-    g.rod(f.point(u, 10.79), f.point(u, 11.87), 3.15, zinc, 1.08, 10, 'distant');
-    tank(12.14, 1.55, 0.7, iron);
-  }
-  f.box(0, 12.45, 0, 16.4, 0.28, 1.87, iron);
-  rail(f, -8.1, 8.1, 12.57, 0.87);
-  for (const [u, h] of [
-    [-20, 24],
-    [-14, 30],
-    [11, 22],
-  ]) {
-    const stack = (y) => f.point(u, y, -5);
-    g.rod(stack(0), stack(h - 7.5), 1.68, 0x887670, 0.95, 10, 'distant');
-    for (let i = 0; i < 5; i++)
-      g.instance('distant', 'cylinder', i % 2 ? ivory : rust, ...stack(h - 6.75 + i * 1.5), 1.9, 1.5, 1.9);
-    g.instance('distant', 'cylinder', iron, ...stack(h), 2.05, 0.45, 2.05);
-    f.box(u, h + 0.32, -4.24, 0.25, 0.27, 0.25, coral, 'light');
-  }
-}
-
-function quayOffice(g) {
-  const f = frame(g, 52, 22.4, -tau / 4);
-  f.box(0, 1.96, 0, 6.6, 3.92, 3.2, 0x276471, 'sheet');
-  f.box(0, 3.91, 0, 6.98, 0.19, 3.72, iron);
-  f.box(0, 3.32, 1.61, 6.58, 0.3, 0.13, amber);
-  f.box(-0.025, 2.05, 1.64, 3.5, 1.53, 0.13, ink);
-  for (let i = 0; i < 4; i++)
-    f.panel(
-      i * 0.86 - 1.31,
-      2.05,
-      1.72,
-      0.75,
-      1.34,
-      i === 0 ? 0xd69b51 : 0x386071,
-      i === 0 ? 'light' : 'glass',
-    );
-  f.box(2.39, 1.42, 1.6, 1.21, 2.84, 0.12, 0xc59854);
-  f.box(2.39, 2.06, 1.69, 0.9, 1.15, 0.12, ink, 'glass');
-  f.sign(-0.28, 3.45, 1.78, 3.48, 'CUSTOMS', '#103441', '#ffaf39');
-  notices(g, 50.4, 19.81, -tau / 4, 'FERRY');
-  antenna(g, 52, 4, 24, 3.83);
-}
-
-function floodlights(g, x, z, h) {
-  const f = frame(g, x, z, Math.atan2(24 - x, 28 - z));
-  f.box(0, h / 2, 0, 0.26, h, 0.26, iron);
-  f.box(0, 1.18, 0, 0.53, 2.36, 0.53, zinc);
-  f.box(0, h, 0.14, 2.6, 1.35, 0.35, ink);
-  f.box(0, h + 0.79, 0, 0.18, 0.26, 0.18, coral, 'light');
-  for (const side of [-1, 1]) {
-    beam(g, f.point(0, h - 1.9), f.point(side * 1.12, h - 0.62), 0.12, iron);
-    for (const u of [-0.8, 0, 0.8]) {
-      f.box(u, h + side * 0.31, 0.4, 0.74, 0.54, 0.25, zinc);
-      f.panel(u, h + side * 0.31, 0.54, 0.6, 0.4, 0xffe6b9, 'light');
-    }
-  }
-}
-
-function portEmber(g, map) {
-  quays(g, map, 11.5, 0x87847c);
-  crossing(g);
-  freighter(g);
-  refinery(g);
-  quayOffice(g);
-  floodlights(g, -4, 9, 11.8);
-  floodlights(g, 55, 39, 10.7);
-  floodlights(g, 13, 60, 12.2);
-  craneRig(g, 53, 14, -1, 'EAST  02');
-  craneRig(g, -6, 22, 1, 'WEST  03');
-  craneRig(g, 53, 49, -1, 'EAST  04');
-  deliveryTruck(g, -3.5, 36.4, 0xd55e26);
-  deliveryTruck(g, 51.4, 31, 0x217f92);
-  notices(g, 34, 0, 0, 'MANIFEST');
-  notices(g, 10, 0, 0, 'GATE 1');
-  notices(g, 18, 56, Math.PI, 'GATE 2');
 }
 
 // Sunfall: a pair of spoked rims over the pier. Cabins hang vertically
@@ -902,6 +649,5 @@ function sunfall(g, map) {
 export function dressSite(map, g) {
   for (const tower of skylines[map.id]) highRise(g, map, tower);
   if (map.id === 'blackridge') blackridge(g);
-  if (map.id === 'port-ember') portEmber(g, map);
   if (map.id === 'sunfall') sunfall(g, map);
 }

@@ -16,7 +16,7 @@ import {
 } from 'lucide';
 import { maps } from './maps.js';
 import { DIFFICULTIES, MODES } from './sim.js';
-import { rank } from './profile.js';
+import { assignments, locationName, rank } from './profile.js';
 
 export const $ = (id) => document.getElementById(id);
 const icons = {
@@ -90,7 +90,7 @@ export function menu(profile) {
   $('roles').hidden = !defusal;
   $('brief').textContent = briefs[defusal ? profile.role : 'rescue'];
   for (const [key, value] of Object.entries({
-    map: profile.map,
+    map: maps.findIndex((m) => m.id === profile.map),
     level: profile.difficulty,
     mode: profile.mode,
     role: profile.role,
@@ -125,7 +125,7 @@ export function career(profile) {
       ({ map, difficulty, score, mode, role, delta }) =>
         `<div class="history">
       <b class="${score[0] > score[1] ? 'win' : 'loss'}">${score.join(' : ')}</b>
-      <div>${maps[map].name}<small>${MODES[mode]}${mode === 'defusal' ? ' · ' + role : ''}</small></div>
+      <div>${locationName(map)}<small>${MODES[mode]}${mode === 'defusal' ? ' · ' + role : ''}</small></div>
       <small>${DIFFICULTIES[difficulty].name}</small>
       <span>${delta >= 0 ? '+' : ''}${delta} RP</span>
     </div>`,
@@ -140,6 +140,15 @@ export function career(profile) {
       <small>${r.next ? `${100 - r.progress} RP to ${r.next}` : 'Highest rank'}</small></div></div>
     <div class="stats">${Object.entries(stats)
       .map(([k, v]) => `<div>${v}<small>${k}</small></div>`)
+      .join('')}</div>
+    <div class="label">Assignment medals</div>
+    <div class="medals">${maps
+      .flatMap((map) =>
+        assignments.map((role) => {
+          const medal = profile.medals[`${map.id}/${role}`];
+          return `<div>${map.name}<small>${role}</small><b>${medal == null ? '—' : DIFFICULTIES[medal].name}</b></div>`;
+        }),
+      )
       .join('')}</div>
     <div class="label">Match history</div>
     ${matches || '<p>Complete a match to earn rank points and see your results here.</p>'}
@@ -159,25 +168,33 @@ const bindings = [
   ['Escort hostage', 'E'],
   ['Plant / Defuse · hold', 'E'],
   ['Scoreboard · hold', 'Tab'],
+  ['Tactical map', 'M'],
+  ['Mark / rally', 'Q'],
   ['Spectate next / previous', 'LMB / RMB'],
   ['Pause', 'Esc / P'],
   ['Capture mouse', 'Click'],
 ];
 export function settings(profile) {
-  const slider = (key, label, min) => `<div class="slider">
+  const slider = (key, label, min, max = 100) => `<div class="slider">
     <label for="${key}">${label}</label><output for="${key}">${profile[key]}</output>
-    <input id="${key}" type="range" data-setting="${key}" min="${min}" max="100" value="${profile[key]}"/>
+    <input id="${key}" type="range" data-setting="${key}" min="${min}" max="${max}" value="${profile[key]}"/>
   </div>`;
+  const toggle = (key, label) =>
+    `<label>${label} <input type="checkbox" data-setting="${key}" ${profile[key] ? 'checked' : ''}></label>`;
   dialog(
     'Settings',
     `<section id="settings">
     <div class="audio-line">
       <div class="label">${icon('Volume2')} Audio</div>
-      <label>Mute sound <input type="checkbox" data-setting="muted" ${profile.muted ? 'checked' : ''}></label>
+      ${toggle('muted', 'Mute sound')}
     </div>
     ${slider('volume', 'Master volume', 0)}
+    ${slider('music', 'Music', 0)}
+    ${slider('effects', 'Effects', 0)}
     <div class="label">${icon('Keyboard')} Controls</div>
     ${slider('sensitivity', 'Mouse sensitivity', 1)}
+    ${slider('fov', 'Field of view', 60, 90)}
+    <div class="toggles">${toggle('invert', 'Invert look')}${toggle('steady', 'Reduce camera motion')}${toggle('contrast', 'High-contrast crosshair')}</div>
     <div class="keys">${bindings.map(([name, key]) => `<div>${name}<kbd>${key}</kbd></div>`).join('')}</div>
     <button class="primary" data-action="close">Done</button>
   </section>`,

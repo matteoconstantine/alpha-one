@@ -2,7 +2,10 @@ import { $, icon, money, time } from './ui.js';
 import { WEAPONS, DIFFICULTIES, EXIT_RADIUS, SITE_RADIUS, MODES, TEAMS, dispersion } from './sim.js';
 import { offers, owns } from './equipment.js';
 import { distance, bearing } from './spatial.js';
-import { rank, record, save } from './profile.js';
+import { assignments, rank, record, save } from './profile.js';
+import { MatchLog } from './recording.js';
+import { callout } from './squad.js';
+import { angle } from './spatial.js';
 
 const teamColor = ['#a0ccea', '#ef976d'];
 const team = (a) => `<b style="color:${teamColor[a.team]}">${a.name}</b>`;
@@ -152,6 +155,7 @@ function standings(match) {
 export class Hud {
   constructor(profile) {
     this.profile = profile;
+    this.log = new MatchLog();
     this.feeds = [];
     this.clock = 0;
     $('board').hidden = true;
@@ -178,12 +182,25 @@ export class Hud {
         until: this.clock + 4,
       });
     if (e.type === 'hit') {
-      if (e.target === match.player) this.damage = 0.42;
+      if (e.target === match.player) {
+        this.damage = 0.42;
+        this.hurt = angle(bearing(match.player, e.agent) - match.player.yaw);
+      }
       if (e.agent === match.player) {
         this.hit = 0.18;
         $('hit').style.color = e.target.team === 1 ? 'white' : '#ff5633';
       }
     }
+    if (e.type === 'order')
+      this.radio = {
+        text: e.accepted ? `Rally · ${callout(match.map, match.squad.rally)}` : 'No route for that mark',
+        until: this.clock + 2.4,
+      };
+    if (e.type === 'contact')
+      this.radio = {
+        text: `${e.agent.name} · contact ${callout(match.map, e.position)}`,
+        until: this.clock + 2.4,
+      };
   }
 
   buy(match) {
@@ -201,7 +218,7 @@ export class Hud {
       <div class="label">${MODES[match.mode]} · Allies${match.bomb ? ' / ' + match.role : ''}</div>
       <p>${instructions[match.role]}</p>
       <button data-action="ready" class="primary">Start round ${icon('ChevronsRight')}</button>
-      <div class="help"><small>First to 4 · Friendly fire on</small><button data-action="pause">Pause <kbd>P</kbd></button></div></div>`;
+      <div class="help"><small>First to 4 · Friendly fire on</small><button data-action="map">Map <kbd>M</kbd></button><button data-action="pause">Pause <kbd>P</kbd></button></div></div>`;
   }
 
   transition(match) {
@@ -212,6 +229,7 @@ export class Hud {
     $('round').className = phase;
     $('board').hidden = true;
     if (phase === 'live') {
+      this.log.begin(match);
       $('round').replaceChildren();
     } else if (phase === 'buy') {
       this.damage = this.hit = 0;
@@ -225,12 +243,27 @@ export class Hud {
     } else if (phase === 'over') {
       const { delta } = record(this.profile, match);
       const saved = save(this.profile);
-      $('round').innerHTML = `<div class="panel">
+      const mine = this.log.total;
+      const medal = this.profile.medals[`${match.map.id}/${match.role}`];
+      $('round').innerHTML = `<div class="panel debrief">
         <div class="eyebrow">${match.map.name} / ${MODES[match.mode]} / ${DIFFICULTIES[match.difficulty].name}</div>
         <h2>${won ? 'Victory' : 'Defeat'} &nbsp; ${score.join(' : ')}</h2>
+        <div class="stats">${[
+          ['Shots', mine.shots],
+          ['Hits', mine.hits],
+          ['Kills', mine.kills],
+          ['Headshots', mine.headshots],
+          ['Damage', mine.damage],
+        ]
+          .map(([k, v]) => `<div>${v}<small>${k}</small></div>`)
+          .join('')}</div>
         <div class="tables">${standings(match)}</div>
-        <p>${rank(this.profile.rating).name} &nbsp; / &nbsp; ${this.profile.rating} RP (${delta >= 0 ? '+' : ''}${delta})${saved ? '' : ' · Local storage unavailable'}</p>
-        <div class="actions"><button data-action="leave">Main menu</button><button data-action="deploy" class="primary">Play again</button></div></div>`;
+        <p>${rank(this.profile.rating).name} &nbsp; / &nbsp; ${this.profile.rating} RP (${delta >= 0 ? '+' : ''}${delta})${
+          medal != null
+            ? ` · ${assignments.includes(match.role) ? match.role : 'rescue'} medal ${DIFFICULTIES[medal].name}`
+            : ''
+        }${saved ? '' : ' · Local storage unavailable'}</p>
+        <div class="actions"><button data-action="replay">Round replay</button><button data-action="leave">Main menu</button><button data-action="deploy" class="primary">Play again</button></div></div>`;
     }
   }
 
@@ -280,6 +313,11 @@ export class Hud {
     this.hit = Math.max(0, this.hit - dt);
     $('damage').style.opacity = this.damage * 2;
     $('hit').style.opacity = this.hit > 0 ? 1 : 0;
+    $('hurt').style.opacity = this.damage > 0 ? 1 : 0;
+    $('hurt').style.transform = `translate(-50%, -50%) rotate(${this.hurt || 0}rad)`;
+    $('cross').classList.toggle('contrast', !!this.profile.contrast);
+    const radio = this.radio?.until > this.clock ? this.radio.text : '';
+    text('radio', radio);
     text('prompt', prompt(match, freeMouse));
     $('interaction').hidden = bomb?.user !== v;
     if (bomb?.user === v) $('interaction').value = bomb.progress;

@@ -54,7 +54,8 @@ test('lobby, local profile, consolidated settings and saved match setup', async 
   await page.goto('/');
   const gear = page.getByRole('button', { name: 'Settings' });
   const mute = page.getByLabel('Mute sound');
-  await expect(page.locator('#maps button')).toHaveCount(3);
+  await expect(page.locator('#maps button')).toHaveCount(2);
+  await expect(page.locator('#maps button')).toContainText(['BlackridgeTemperate', 'SunfallSubtropical']);
   await expect(page.locator('#levels button')).toHaveText(['Recruit', 'Pro', 'Specialist']);
   await expect(page.locator('#modes button')).toHaveText(['Hostage Rescue', 'Bomb Defusal']);
   await expect(page.locator('#roles')).toBeHidden();
@@ -68,9 +69,10 @@ test('lobby, local profile, consolidated settings and saved match setup', async 
   await gear.click();
   await expect(page.locator('#settings select, [data-setting=quality]')).toHaveCount(0);
   const keys = page.locator('#settings .keys');
-  await expect(keys.locator('kbd')).toHaveCount(14);
+  await expect(keys.locator('kbd')).toHaveCount(16);
   await expect(keys).toContainText(/Sprint.*Shift.*Crouch.*C \/ Ctrl/);
   await expect(keys).toContainText(/Escort hostage.*Plant \/ Defuse/);
+  await expect(keys).toContainText(/Tactical map.*M.*Mark \/ rally.*Q/);
   await expect(keys).not.toContainText(/walk|quiet/i);
   await mute.check();
   await page.getByLabel('Master volume').fill('37');
@@ -112,7 +114,7 @@ async function deploy(page, map, role) {
   await page.addInitScript(observePasses);
   await page.goto('/');
   await page.locator(`[data-map="${map}"]`).click();
-  await page.locator(`[data-level="${map}"]`).click();
+  await page.locator(`[data-level="${role === 'attack' ? 2 : map}"]`).click();
   if (role !== 'rescue') {
     await page.locator('[data-mode=defusal]').click();
     await page.locator(`[data-role=${role}]`).click();
@@ -125,8 +127,8 @@ async function deploy(page, map, role) {
   await checkFrame(page);
 }
 
-for (const [map, name] of ['Blackridge', 'Port Ember', 'Sunfall'].entries()) {
-  for (const role of ['rescue', map === 1 ? 'attack' : 'defend']) {
+for (const [map, name] of ['Blackridge', 'Sunfall'].entries()) {
+  for (const role of ['rescue', 'attack', 'defend']) {
     test(`${name} / ${role}: deploy, buy, play and leave`, async ({ page }, testInfo) => {
       test.setTimeout(180000);
       await page.setViewportSize({ width: 1024, height: 640 });

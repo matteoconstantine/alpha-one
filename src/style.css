@@ -100,7 +100,7 @@ button.icon {
   background:
     linear-gradient(90deg, #061015a6 0%, #0911158a 26%, #0b11154a 41%, transparent 60%),
     linear-gradient(0deg, #070c0fe6, transparent 27%),
-    url('/art/riverside.webp') 36% 5% / cover;
+    url('/art/lobby.webp') 62% 40% / cover;
 }
 header,
 footer,
@@ -119,7 +119,7 @@ footer {
 header {
   height: var(--header);
   border-bottom: 1px solid #dbd8be2b;
-  background: linear-gradient(105deg, #0b0f11, #1e2220);
+  background: linear-gradient(105deg, #0b0f11d9, #1e2220b8);
 }
 .brand {
   gap: 0.37em;
@@ -445,6 +445,39 @@ button.primary:not(:disabled):hover {
   width: 1.08em;
   height: 1.08em;
 }
+.setup-actions {
+  display: flex;
+  gap: var(--gap, 12px);
+  margin-top: calc(var(--unit) * 2.24);
+}
+.setup-actions .deploy {
+  margin-top: 0;
+  flex: 1;
+}
+.setup-actions [data-action='intel'] {
+  min-height: clamp(54px, calc(var(--unit) * 4.58), 92px);
+  padding: 0 18px;
+  background: #20272ad4;
+  border: 1px solid #b8bdb74d;
+}
+.deck {
+  margin: -0.4em 0 1em;
+  color: #d5ddd9;
+}
+.medals,
+.toggles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.medals div,
+.toggles label {
+  border: 1px solid var(--line);
+  padding: 8px;
+  font: 600 16px var(--display);
+  text-transform: uppercase;
+}
 button.deploy {
   position: relative;
   margin-top: calc(var(--unit) * 2.24);
@@ -482,6 +515,15 @@ dialog::backdrop {
 dialog:has(#settings),
 dialog:has(#career) {
   width: min(94vw, 745px);
+}
+dialog:has(#settings) {
+  padding: 18px 28px 16px;
+}
+dialog:has(#settings) .dialog-head {
+  margin-bottom: 10px;
+}
+dialog:has(#settings) .dialog-head h2 {
+  font-size: 34px;
 }
 .dialog-head,
 .shop-head,
@@ -529,6 +571,20 @@ dialog .label svg {
 #settings {
   font-size: 14px;
 }
+#settings .slider {
+  margin: 6px 0 8px;
+}
+#settings .keys {
+  margin-block: -4px 12px;
+}
+#settings .keys div {
+  padding-block: 3px;
+}
+#settings .primary {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+}
 .audio-line .label {
   flex: 1;
 }
@@ -551,7 +607,7 @@ input[type='checkbox'] {
 }
 .slider {
   gap: 18px;
-  margin: 18px 0 26px;
+  margin: 10px 0 14px;
 }
 .slider output {
   margin-left: auto;
@@ -565,12 +621,12 @@ input[type='checkbox'] {
   display: grid;
   grid-template-columns: 1fr 1fr;
   column-gap: 32px;
-  margin-block: -6px 24px;
+  margin-block: -6px 16px;
 }
 .keys div {
   gap: 8px;
   border-block-start: 1px solid var(--line);
-  padding-block: 8px;
+  padding-block: 5px;
   color: #d3d5cf;
 }
 kbd {
@@ -743,9 +799,19 @@ progress::-webkit-progress-value {
     font-size: clamp(10px, 2.17svh, 14px);
     line-height: 1.15;
   }
+  .deck {
+    display: none;
+  }
+  .setup-actions {
+    margin-top: 2.5svh;
+  }
+  .setup-actions [data-action='intel'] {
+    min-height: 9svh;
+    font-size: clamp(13px, 2.8svh, 18px);
+  }
   button.deploy {
     font-size: clamp(17px, 3.95svh, 24px);
-    margin-top: 2.5svh;
+    margin-top: 0;
     min-height: 9svh;
   }
   footer {
@@ -777,7 +843,7 @@ progress::-webkit-progress-value {
     inset: var(--header) 0 0;
     background:
       linear-gradient(0deg, #090f12 46%, #091013d1 58%, transparent 84%),
-      url('/art/riverside.webp') 58% top/auto 55% no-repeat;
+      url('/art/lobby.webp') 70% top/auto 55% no-repeat;
     box-shadow: inset 34vw 0 18vw -12vw #060d12ab;
   }
   .brand {

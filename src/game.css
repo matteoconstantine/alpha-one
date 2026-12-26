@@ -18,6 +18,46 @@
   pointer-events: none;
   text-shadow: 0 1px 3px #000b;
 }
+#mapkey {
+  pointer-events: auto;
+  position: absolute;
+  left: 2.5vw;
+  top: calc(3.5vh + clamp(115px, 13vw, 220px) + 10px);
+  min-height: 32px;
+  padding: 0 10px;
+  background: #191f20df;
+  border: 1px solid #e9ebe535;
+  font-size: 14px;
+}
+#radio {
+  left: 50%;
+  top: calc(3.5vh + 112px);
+  transform: translateX(-50%);
+  font: 500 13px var(--mono);
+  color: #ffd18f;
+  letter-spacing: 0.04em;
+}
+#radio:empty {
+  display: none;
+}
+#hurt {
+  top: 50%;
+  left: 50%;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: conic-gradient(from -18deg, #ff4a32cc 0 36deg, transparent 36deg);
+  mask: radial-gradient(circle, transparent 58%, black 62%);
+  opacity: 0;
+  pointer-events: none;
+}
+#cross.contrast:before,
+#cross.contrast:after {
+  background: #111;
+  box-shadow:
+    calc(-3px - var(--gap)) 0 #fff,
+    calc(3px + var(--gap)) 0 #fff;
+}
 #hud > *,
 #round > * {
   position: absolute;
@@ -388,6 +428,10 @@ th:first-child {
   opacity: 0.6;
 }
 @media (max-height: 530px) {
+  .debrief .tables,
+  .debrief .stats {
+    display: none;
+  }
   .panel {
     padding: 14px 18px;
   }

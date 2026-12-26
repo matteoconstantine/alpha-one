@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#121413" />
     <title>Alpha One — Single-player 5v5</title>
     <link rel="icon" href="/mark.svg" />
-    <link rel="preload" href="/art/riverside.webp" as="image" />
+    <link rel="preload" href="/art/lobby.webp" as="image" />
   </head>
   <body>
     <main id="lobby">
@@ -33,7 +33,8 @@
       </header>
       <section id="play" aria-label="Match setup">
         <div class="eyebrow"><span class="bars"></span> Single player <b>/</b> 5v5</div>
-        <h1>Match setup</h1>
+        <h1>Alpha One</h1>
+        <p class="deck">Two theaters. One squad. First to four.</p>
         <div id="modes" role="group" aria-label="Game mode"></div>
         <div class="briefing">
           <div id="roles" role="group" aria-label="Allies' role">
@@ -46,7 +47,12 @@
         <div id="maps" role="group" aria-label="Map"></div>
         <div class="label">Bot difficulty</div>
         <div id="levels" role="group" aria-label="Bot difficulty"></div>
-        <button class="primary deploy" data-action="deploy">Deploy <i data-icon="ChevronsRight"></i></button>
+        <div class="setup-actions">
+          <button data-action="intel">Tactical map <kbd>M</kbd></button>
+          <button class="primary deploy" data-action="deploy">
+            Deploy <i data-icon="ChevronsRight"></i>
+          </button>
+        </div>
       </section>
       <footer>
         <span><i data-icon="UsersRound"></i>Allies vs. Hostiles</span>
@@ -78,6 +84,9 @@
         <progress id="interaction" max="1" hidden></progress>
         <div id="ammo"></div>
         <div id="spectate"></div>
+        <div id="radio"></div>
+        <div id="hurt"></div>
+        <button id="mapkey" data-action="map" type="button">Map <kbd>M</kbd></button>
       </div>
       <div id="round" hidden></div>
       <div id="board" hidden></div>

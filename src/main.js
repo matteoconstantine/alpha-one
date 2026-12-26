@@ -12,6 +12,7 @@ import { Match, MODES } from './sim.js';
 import { load, save } from './profile.js';
 import { Sound } from './audio.js';
 import { Hud } from './hud.js';
+import { closeTactical, openMap, openReplay } from './tactical.js';
 
 const profile = load(),
   sound = new Sound(profile);
@@ -37,6 +38,7 @@ const playKeys = new Set([
   'Digit2',
   'Space',
   'Tab',
+  'KeyQ',
 ]);
 let match,
   graphics,
@@ -81,6 +83,7 @@ function transition() {
     graphics.draw(match, 0);
   }
   hud.transition(match);
+  sound.scene(match.phase, match);
 }
 function ready() {
   if (match?.phase !== 'buy' || paused) return;
@@ -89,10 +92,18 @@ function ready() {
   capture();
   sound.signal(true);
 }
+function showMap() {
+  if (!match || match.phase === 'over') return;
+  paused = true;
+  release();
+  sound.scene('paused', match);
+  openMap(match, () => sound.event({ type: 'order', accepted: true }));
+}
 function pause() {
   if (!match || match.phase === 'over') return;
   paused = true;
   release();
+  sound.scene('paused', match);
   dialog(
     'Paused',
     `<div class="pause">
@@ -106,6 +117,7 @@ function resume() {
   $('modal').close();
   paused = false;
   last = performance.now();
+  sound.scene(match.phase, match);
   capture();
 }
 function leave() {
@@ -114,7 +126,9 @@ function leave() {
   match = null;
   hud = null;
   graphics?.clear();
+  closeTactical();
   $('modal').close();
+  sound.scene('lobby');
   paused = false;
   $('round').replaceChildren();
   $('board').replaceChildren();
@@ -127,16 +141,17 @@ function leave() {
 async function deploy() {
   if (loading) return;
   loading = true;
-  const map = maps[profile.map];
+  const map = maps.find((m) => m.id === profile.map);
+  sound.scene('loading');
   dialog(
     'Deploying',
-    `<p>${map.name} &nbsp; / &nbsp; ${MODES[profile.mode]}</p><div class="loading"></div>`,
+    `<p>${map.name} · ${map.district}</p><p>${MODES[profile.mode]}</p><div class="loading"></div>`,
     false,
   );
   try {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const { GameView } = await import('./renderer.js');
-    graphics ??= new GameView($('view'));
+    graphics ??= new GameView($('view'), profile);
     await graphics.load(map, profile.mode);
     match = new Match(map, profile.difficulty, Math.random, { mode: profile.mode, role: profile.role });
     hud = new Hud(profile);
@@ -187,9 +202,11 @@ function frame(now) {
         aim: aiming,
         reload: keys.has('KeyR') || presses.has('KeyR'),
         use: keys.has('KeyE') || presses.has('KeyE'),
+        mark: presses.has('KeyQ'),
       });
       presses.clear();
       tap = false;
+      if (phase === 'live') hud.log.step(match, tick);
       for (const e of match.events) {
         if (e.type === 'shot') graphics.shot(e, match.view);
         sound.event(e);
@@ -217,9 +234,20 @@ function frame(now) {
 
 function closeDialog() {
   if (loading) return;
+  closeTactical();
+  if ($('modal').querySelector('#replay')) {
+    $('modal').close();
+    return;
+  }
   if (paused) {
     if ($('modal').querySelector('[data-action="resume"]')) resume();
-    else pause();
+    else if ($('modal').querySelector('#tactical') && match?.phase === 'live') resume();
+    else if ($('modal').querySelector('#tactical')) {
+      $('modal').close();
+      paused = false;
+      last = performance.now();
+      sound.scene(match.phase, match);
+    } else pause();
   } else $('modal').close();
 }
 document.addEventListener('click', (event) => {
@@ -231,7 +259,7 @@ document.addEventListener('click', (event) => {
   if (button.closest('#play') && !action && !match) {
     if (mode) profile.mode = mode;
     if (role) profile.role = role;
-    if (map !== undefined) profile.map = Number(map);
+    if (map !== undefined) profile.map = maps[Number(map)].id;
     if (level !== undefined) profile.difficulty = Number(level);
     save(profile);
     menu(profile);
@@ -254,6 +282,21 @@ document.addEventListener('click', (event) => {
     case 'pause':
       pause();
       break;
+    case 'map':
+      showMap();
+      break;
+    case 'intel':
+      if (!match) {
+        const map = maps.find((m) => m.id === profile.map);
+        openMap(
+          new Match(map, profile.difficulty, Math.random, { mode: profile.mode, role: profile.role }),
+          null,
+        );
+      }
+      break;
+    case 'replay':
+      if (match?.phase === 'over') openReplay(match, hud.log);
+      break;
     case 'resume':
       resume();
       break;
@@ -273,6 +316,7 @@ document.addEventListener('click', (event) => {
         release();
       }
       settings(profile);
+      if (match) sound.scene('paused', match);
       break;
     case 'career':
       if (!match) career(profile);
@@ -297,8 +341,9 @@ $('modal').addEventListener('cancel', (e) => {
 $('modal').addEventListener('input', (e) => {
   const key = e.target.dataset.setting;
   if (!key) return;
-  profile[key] = key === 'muted' ? e.target.checked : Number(e.target.value);
-  if (key === 'volume' || key === 'muted') sound.volume();
+  profile[key] = e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value);
+  if (['volume', 'music', 'effects', 'muted'].includes(key)) sound.volume();
+  if (graphics) graphics.settings = profile;
   const output = e.target.parentElement.querySelector('output');
   if (output) output.value = e.target.value;
   save(profile);
@@ -309,7 +354,7 @@ function look(x, y) {
   const zoom = Math.tan((graphics.motion.fov * Math.PI) / 360) / Math.tan((71 * Math.PI) / 360);
   const scale = (0.00045 + profile.sensitivity * 0.000037) * Math.min(1, zoom);
   yaw += x * scale;
-  pitch = Math.max(-1.54, Math.min(1.54, pitch - y * scale));
+  pitch = Math.max(-1.54, Math.min(1.54, pitch - y * scale * (profile.invert ? -1 : 1)));
   graphics.motion.look(x * scale, y * scale);
 }
 window.addEventListener('keydown', (e) => {
@@ -319,6 +364,12 @@ window.addEventListener('keydown', (e) => {
     if (!e.repeat) pause();
     return;
   }
+  if (e.code === 'KeyM' && match.phase !== 'over') {
+    e.preventDefault();
+    if (!e.repeat) showMap();
+    return;
+  }
+  if (match.phase === 'buy' && e.code === 'KeyQ') return;
   if (!playing() || !playKeys.has(e.code)) return;
   e.preventDefault();
   if (e.repeat) return;
@@ -368,3 +419,4 @@ $('view').addEventListener('webglcontextlost', (e) => {
 });
 document.querySelectorAll('[data-icon]').forEach((el) => (el.outerHTML = icon(el.dataset.icon)));
 menu(profile);
+sound.scene('lobby');

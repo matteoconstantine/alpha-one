@@ -1,6 +1,6 @@
 # Alpha One
 
-An original, single-player 5v5 FPS for desktop browsers. Join the **Allies** alongside four AI squadmates against five AI **Hostiles**. Play Hostage Rescue or either side of Bomb Defusal on any of three maps. Everything runs locally: no accounts, matchmaking, external asset requests or game installation.
+An original, single-player 5v5 FPS for desktop browsers. Join the **Allies** alongside four AI squadmates against five AI **Hostiles**. Play Hostage Rescue or either side of Bomb Defusal on two maps. Everything runs locally: no accounts, matchmaking, external asset requests or game installation.
 
 ## Play
 
@@ -13,7 +13,7 @@ npm start
 
 Open the URL Vite prints (usually `http://localhost:5173`) in its own tab. Choose the mode, role (for Defusal), map and difficulty. Click **Deploy**, buy equipment, then **Start round**. The 20-second buy phase also ends automatically. Click the game to capture the mouse if needed.
 
-The top-right **skill rank badge** opens Career, including your local stats and five most recent results. The **gear** opens Settings with mute, master volume, mouse sensitivity and all controls. You can also open Settings while paused.
+The top-right **skill rank badge** opens Career, including your local stats, assignment medals and five most recent results. The **gear** opens Settings with mute, master, music and effects volume, mouse sensitivity, field of view, invert look, reduced camera motion, a high-contrast crosshair and all controls. You can also open Settings while paused. **Tactical map** on the setup screen shows the selected site before you deploy.
 
 ### Win the match
 
@@ -31,7 +31,8 @@ The compass and radar update with the objective. Only your squad appears on rada
 - **Mouse** look; **left click** fire; hold **right click** to aim. **1** primary, **2** pistol, **R** reload. If mouse capture is unavailable, drag or use the arrow keys to look and Space to fire.
 - **E** when prompted: press once to escort, or hold while stationary to plant or defuse. The HUD shows interaction progress.
 - Hold **Tab** for the scoreboard. After elimination, left/right click to cycle living squadmates.
-- **P** or **Esc** pauses. Switching windows also pauses play.
+- **M** opens the tactical map. Click open ground to rally two nearby squadmates for 16 seconds. **Q** marks the point you are looking at.
+- **P** or **Esc** pauses. Switching windows also pauses play. After a match, **Round replay** reviews each recorded round.
 
 ### Equipment and progression
 
@@ -42,14 +43,13 @@ Both modes share a skill rank from Rookie to Colonel. Wins earn more points at h
 ### Operations
 
 - **Blackridge** — temperate alpine waterworks. The tram depot opens onto the intake yard below an elevated pipe bridge and spillway.
-- **Port Ember** — temperate North Sea docks. A dispatch office connects the quay to the wet container lanes beneath the gantry cranes.
 - **Sunfall** — subtropical marina quarter. A produce market opens onto the palm-lined promenade, courtyard gardens and central fountain.
 
 Recruit, Pro and Specialist change reaction delay, field of view, vision and hearing ranges, accuracy, recoil buildup and coordination. Squadmates use Pro tuning except on Recruit, where two are also recruits. Bots test view direction and height-aware sight against map collision volumes. Sounds and reports are temporary position snapshots, not continuous tracking. Bots split up, investigate, escort, recover a lost case and reassign objectives. Defenders do not know the opposing carrier's position or intended site. Decorative details like foliage are not solid obstacles.
 
 ### Graphics
 
-The game always uses the highest supported rendering path. On WebGL 2 with floating-point render targets this includes 4096² sun shadows (up to the hardware limit), a filtered HDR sky probe, 70% planar reflections every frame, depth occlusion, shadowed haze, bloom and film grading. Intermediate buffers are capped at 1.6× pixel ratio and 4.2 megapixels; the HUD stays at browser resolution. Browsers without renderable floating-point textures use direct lighting, shadows, sky fill and ACES tone mapping. Software WebGL can be much slower than a hardware GPU.
+The game always uses the highest supported rendering path. On WebGL 2 with floating-point render targets this includes cached 4096² architecture shadows plus a moving-actor depth pass, a filtered HDR sky probe, reprojected planar reflections, depth occlusion, shadowed haze, weather, bloom and film grading. Intermediate buffers are capped at 1.6× pixel ratio and 4.2 megapixels; the HUD stays at browser resolution. Browsers without renderable floating-point textures use direct lighting, shadows, sky fill and ACES tone mapping. Software WebGL can be much slower than a hardware GPU.
 
 ## Development and verification
 
@@ -66,7 +66,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Alternatively set `CHROME_BIN` to the full path of an installed Chrome executable. The suite serves production assets, runs both modes on all three maps and checks active WebGL programs, console errors, shopping, sprinting, crouching, aiming, slot changes, the ten-player board, pause, settings and Career. It advances the browser clock between inputs while running normal simulation ticks. A separate match plays through the round timers to a saved Career result. The simulation tests cover all 27 map/difficulty/role combinations. No network connection is needed to play after installation. Serve the built files at a web root, not via `file://`.
+Alternatively set `CHROME_BIN` to the full path of an installed Chrome executable. The suite serves production assets, runs Rescue, Attack and Defend on both maps and checks active WebGL programs, console errors, shopping, sprinting, crouching, aiming, slot changes, the ten-player board, pause, settings and Career. It advances the browser clock between inputs while running normal simulation ticks. A separate match plays through the round timers to a saved Career result. The simulation tests cover all 18 map/difficulty/role combinations. No network connection is needed to play after installation. Serve the built files at a web root, not via `file://`.
 
 ### Art pipeline
 
