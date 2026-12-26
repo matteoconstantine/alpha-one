@@ -7,6 +7,8 @@ import { fieldBag } from './field-bag.js';
 import { Cinema } from './post.js';
 import { ViewMotion } from './view-motion.js';
 import { MovingShadows } from './shadows.js';
+import { atmosphere } from './atmosphere.js';
+import { Impacts } from './impacts.js';
 
 const { lerp, clamp } = T.MathUtils;
 const equipment = Object.keys(WEAPONS);
@@ -176,6 +178,8 @@ export class GameView {
     this.key.color.copy(lights.sun.color);
     lights.setShadowSize(Math.min(this.renderer.capabilities.maxTextureSize, 4096));
     this.shadows = new MovingShadows(scene, lights.sun, [...this.actors, this.case]);
+    this.weather = atmosphere(scene, map);
+    this.impacts = new Impacts(scene);
     if (this.hdr)
       this.post = new Cinema(
         this.renderer,
@@ -196,6 +200,8 @@ export class GameView {
   clear() {
     if (!this.scene) return;
     this.shadows.dispose();
+    this.impacts = null;
+    this.weather = null;
     this.post?.dispose();
     this.post = null;
     this.world?.lights.dispose();
@@ -258,9 +264,12 @@ export class GameView {
     this.scene.userData.refreshWater = true;
     this.remoteFlash.intensity = 0;
     for (const fx of this.pool) fx.life = 0;
+    this.impacts?.clear();
   }
 
-  shot({ agent, x, y, z, target }, view) {
+  shot(event, view) {
+    const { agent, x, y, z, target } = event;
+    this.impacts?.emit(event);
     const fx = this.pool[this.effect++ % this.pool.length];
     fx.life = 0.14;
     const pos = fx.trail.geometry.attributes.position;
@@ -295,6 +304,7 @@ export class GameView {
     this.time += dt;
     this.scene.userData.elapsed = this.time;
     this.world.lights.drift(this.time);
+    this.impacts?.step(dt);
     for (const a of agents) {
       const model = actors[a.id];
       model.visible = a !== view;
@@ -357,6 +367,7 @@ export class GameView {
     camera.rotation.set(clamp(pitch + rise, -1.56, 1.56), -yaw, steady ? 0 : roll, 'YXZ');
     camera.fov = motion.fov + ((this.settings.fov ?? 71) - 71 - (steady ? sprint * 3 : 0)) * (1 - aim);
     camera.updateProjectionMatrix();
+    this.weather?.(this.time, camera);
     this.worldFlash.intensity = flash * 12;
     if (view.alive) {
       const selected = equipment.indexOf(view.weapon);

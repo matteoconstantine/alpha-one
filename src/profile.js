@@ -13,8 +13,14 @@ const defaults = {
   mode: 'rescue',
   role: 'defend',
   volume: 65,
+  music: 40,
+  effects: 85,
   muted: false,
   sensitivity: 50,
+  fov: 71,
+  steady: false,
+  invert: false,
+  contrast: false,
   rating: 0,
   wins: 0,
   matches: 0,
@@ -67,14 +73,23 @@ export function load(storage) {
       'plants',
       'defuses',
       'volume',
+      'music',
+      'effects',
       'sensitivity',
+      'fov',
     ]) {
       const value = data[name];
       if (Number.isSafeInteger(value) && value >= 0) profile[name] = value;
     }
     profile.volume = Math.min(100, profile.volume);
+    profile.music = Math.min(100, profile.music);
+    profile.effects = Math.min(100, profile.effects);
     profile.sensitivity = Math.max(1, Math.min(100, profile.sensitivity));
+    profile.fov = Math.max(60, Math.min(90, profile.fov));
     profile.muted = data.muted === true;
+    profile.steady = data.steady === true;
+    profile.invert = data.invert === true;
+    profile.contrast = data.contrast === true;
     // Saves before the mode selector only contained rescue matches.
     if (Array.isArray(data.history))
       profile.history = data.history

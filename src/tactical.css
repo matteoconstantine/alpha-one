@@ -1,0 +1,75 @@
+dialog:has(#tactical),
+dialog:has(#replay) {
+  width: min(96vw, 980px);
+}
+#tactical,
+#replay {
+  display: grid;
+  grid-template-columns: minmax(240px, 1.15fr) minmax(220px, 0.85fr);
+  gap: 18px;
+  align-items: start;
+}
+#replay {
+  grid-template-columns: 1fr;
+}
+#chart {
+  width: 100%;
+  height: auto;
+  background: #10181c;
+  border: 1px solid #8aa0a855;
+  cursor: crosshair;
+}
+#replay #chart {
+  cursor: default;
+  max-height: 58svh;
+  justify-self: center;
+}
+#tactical .intel p,
+#replay-events {
+  font:
+    500 14px/1.45 'Inter Variable',
+    sans-serif;
+  color: #d5ddd9;
+}
+.replay-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.replay-bar select,
+.replay-bar button,
+#replay-events button {
+  background: #20272ad4;
+  border: 1px solid #b8bdb74d;
+  min-height: 36px;
+  padding: 0 12px;
+}
+#replay-seek {
+  flex: 1;
+  min-width: 120px;
+}
+#replay-events {
+  display: grid;
+  gap: 6px;
+  max-height: 22svh;
+  overflow: auto;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+#replay-events button {
+  width: 100%;
+  justify-content: flex-start;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font: 500 13px var(--mono);
+}
+@media (max-width: 760px), (max-height: 520px) {
+  #tactical {
+    grid-template-columns: 1fr;
+  }
+  #chart {
+    max-height: 42svh;
+  }
+}

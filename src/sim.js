@@ -250,17 +250,28 @@ export class Match {
       dx > 0 ? (width - a.x) / dx : dx < 0 ? -a.x / dx : Infinity,
       dz > 0 ? (depth - a.z) / dz : dz < 0 ? -a.z / dz : Infinity,
     );
-    for (const block of blocks) t = Math.min(t, blockHit(a, y, dx, dy, dz, block));
+    let wall = null;
+    for (const block of blocks) {
+      const hit = blockHit(a, y, dx, dy, dz, block);
+      if (hit < t) {
+        t = hit;
+        wall = block;
+      }
+    }
+    let roof = null;
     if (dy > 0 && this.map.ceilings) {
-      for (const roof of this.map.ceilings) {
-        const at = (roof.y - y) / dy;
+      for (const cover of this.map.ceilings) {
+        const at = (cover.y - y) / dy;
         if (
           at < t &&
           at >= 0 &&
-          Math.abs(a.x + at * dx - roof.x) <= roof.w / 2 &&
-          Math.abs(a.z + at * dz - roof.z) <= roof.d / 2
-        )
+          Math.abs(a.x + at * dx - cover.x) <= cover.w / 2 &&
+          Math.abs(a.z + at * dz - cover.z) <= cover.d / 2
+        ) {
           t = at;
+          roof = cover;
+          wall = null;
+        }
       }
     }
     let target = null,
@@ -278,7 +289,38 @@ export class Match {
         }
       }
     }
-    return { target, head, x: a.x + dx * t, y: y + dy * t, z: a.z + dz * t };
+    const x = a.x + dx * t,
+      hy = y + dy * t,
+      z = a.z + dz * t;
+    let surface = null,
+      nx = 0,
+      ny = 0,
+      nz = 0;
+    if (!target) {
+      if (roof) {
+        surface = 'stone';
+        ny = -1;
+      } else if (wall) {
+        surface = ['crate', 'counter', 'kiosk', 'stall', 'garden'].includes(wall.kind) ? 'wood' : 'stone';
+        if (['tank', 'generator', 'baffle'].includes(wall.kind)) surface = 'metal';
+        const lx = x - wall.x,
+          lz = z - wall.z;
+        if (hy >= wall.h - 0.05) ny = 1;
+        else if (Math.abs(Math.abs(lx) - wall.w / 2) <= Math.abs(Math.abs(lz) - wall.d / 2))
+          nx = Math.sign(lx) || 1;
+        else nz = Math.sign(lz) || 1;
+      } else if (hy <= 0.04 && dy < 0) {
+        const fountain = this.map.blocks.find((b) => b.kind === 'fountain');
+        surface =
+          fountain && Math.hypot(x - fountain.x, z - fountain.z) < fountain.w * 0.55 ? 'water' : 'stone';
+        ny = 1;
+      } else if (hy < 8 && (x <= 0.03 || x >= width - 0.03 || z <= 0.03 || z >= depth - 0.03)) {
+        surface = 'stone';
+        nx = x <= 0.03 ? 1 : x >= width - 0.03 ? -1 : 0;
+        nz = z <= 0.03 ? 1 : z >= depth - 0.03 ? -1 : 0;
+      }
+    }
+    return { target, head, x, y: hy, z, surface, nx, ny, nz };
   }
 
   fire(a) {

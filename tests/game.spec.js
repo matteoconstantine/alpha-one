@@ -69,9 +69,10 @@ test('lobby, local profile, consolidated settings and saved match setup', async 
   await gear.click();
   await expect(page.locator('#settings select, [data-setting=quality]')).toHaveCount(0);
   const keys = page.locator('#settings .keys');
-  await expect(keys.locator('kbd')).toHaveCount(14);
+  await expect(keys.locator('kbd')).toHaveCount(16);
   await expect(keys).toContainText(/Sprint.*Shift.*Crouch.*C \/ Ctrl/);
   await expect(keys).toContainText(/Escort hostage.*Plant \/ Defuse/);
+  await expect(keys).toContainText(/Tactical map.*M.*Mark \/ rally.*Q/);
   await expect(keys).not.toContainText(/walk|quiet/i);
   await mute.check();
   await page.getByLabel('Master volume').fill('37');
