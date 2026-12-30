@@ -1,27 +1,23 @@
 import * as T from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { decals, labels } from './viewmodel-ink.js';
 
 const { abs, sin, cos, PI, max } = Math;
-const finishes = ['paint', 'metal', 'polymer', 'cloth', 'grip', 'weave', 'leather', 'glass'];
-// These swatches are converted to linear light for the HDR overlay.
-const lights = [0xff811c, 0xbdff46, 0x29edff, 0xff5335];
-const labels = [
-  'ARC–9',
-  'VEKTOR',
-  'ATLAS',
-  'A1',
-  'RESCUE',
-  '///',
-  'CIVIL',
-  'A // 01',
-  '09',
-  'serial',
-  'hatch',
-  'seam',
-  'mesh',
-  'chevron',
+const finishes = [
+  'paint',
+  'metal',
+  'polymer',
+  'cloth',
+  'grip',
+  'weave',
+  'leather',
+  'glass',
+  'walnut',
+  'oxide',
+  'suede',
+  'canvas',
 ];
+const decalY = 3 * 256;
 
 export function texture(paint, size = 1024) {
   if (typeof document === 'undefined') return null;
@@ -32,53 +28,6 @@ export function texture(paint, size = 1024) {
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
   return map;
-}
-
-function decals(ctx, random) {
-  ctx.fillStyle = '#11161b';
-  ctx.fillRect(0, 512, 1024, 512);
-  for (const [i, text] of labels.entries()) {
-    ctx.save();
-    ctx.translate((i % 4) * 256, 576 + Math.floor(i / 4) * 96);
-    ctx.fillStyle = '#f7faf8';
-    if (text === 'serial') {
-      for (let x = 10; x < 245; x += 4) ctx.fillRect(x, 12, 1 + random() * 3, 40);
-      ctx.font = 'bold 21px monospace';
-      ctx.fillText('A1  /  KX-04  •  71', 11, 79);
-    } else if (text === 'hatch') {
-      ctx.transform(1, 0, -0.55, 1, 0, 0);
-      for (let x = 0; x < 300; x += 39) ctx.fillRect(x, 9, 20, 78);
-    } else if (text === 'seam') {
-      for (let y = 0; y < 2; y++) {
-        for (let x = 9; x < 245; x += 19) ctx.fillRect(x, 12 + y * 65, 13, 7);
-      }
-    } else if (text === 'mesh') {
-      ctx.fillStyle = '#787f83';
-      for (let y = 10; y < 90; y += 12) {
-        for (let x = 12; x < 244; x += 12) ctx.fillRect(x, y, 5, 5);
-      }
-    } else if (text === 'chevron') {
-      ctx.lineWidth = 15;
-      ctx.strokeStyle = 'white';
-      for (let x = 24; x <= 200; x += 55) {
-        ctx.beginPath();
-        ctx.moveTo(x, 16);
-        ctx.lineTo(x + 32, 48);
-        ctx.lineTo(x, 80);
-        ctx.stroke();
-      }
-    } else {
-      ctx.textAlign = 'center';
-      ctx.font = '900 72px sans-serif';
-      if (i < 3) {
-        ctx.font = 'bold 18px monospace';
-        ctx.fillText('A L P H A    /    0 1', 128, 81);
-        ctx.font = '900 italic 58px sans-serif';
-      }
-      ctx.fillText(text, 128, i < 3 ? 54 : 74, 224);
-    }
-    ctx.restore();
-  }
 }
 
 function dataMap(data, size) {
@@ -92,8 +41,8 @@ function dataMap(data, size) {
   return map;
 }
 
-// Every opaque part uses the same three high-resolution maps and a tiny
-// emission palette. Top 4x2 cells: material samples. Below: lights and decals.
+// The people and close-up props share a single, entirely lit surface. Three
+// rows of material swatches and one of cloth patches, in the same UV space.
 function surface() {
   if (typeof document === 'undefined') return new T.MeshStandardMaterial({ vertexColors: true });
   const size = 1024;
@@ -102,9 +51,9 @@ function surface() {
   let seed = 761;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const map = texture((ctx) => {
-    const relief = new Float32Array((size * size) / 2 + size * 2);
-    const image = ctx.createImageData(size, size / 2);
-    for (let y = 0; y < size / 2; ++y) {
+    const relief = new Float32Array(size * (decalY + 2));
+    const image = ctx.createImageData(size, decalY);
+    for (let y = 0; y < decalY; ++y) {
       const brush = (random() - 0.5) * 18;
       for (let x = 0; x < size; ++x) {
         const p = x + y * size,
@@ -115,34 +64,45 @@ function surface() {
           rough = 109 + speck * 37,
           metal = 42,
           height = grain * 11;
-        switch (Math.floor(x / 256) + (y >= 256 ? 4 : 0)) {
-          case 1: // Directional satin brushing
-            tone = 221 + brush + grain * 31;
-            height = brush * 0.95 + grain * 6;
-            metal = 212;
-            rough = 83 + brush * 2.2 + speck * 38;
-            break;
-          case 2:
-          case 6: // Stippled polymer / soft hide
-            tone = 224 + grain * 42 + speck * 12;
-            height = grain * (y < 256 ? 27 : 42);
-            metal = 9;
-            rough = (y < 256 ? 146 : 175) + speck * 46;
-            break;
-          case 3: // Ripstop
-          case 5: {
-            // Herringbone composite
-            const fabric = y < 256;
-            const thread = fabric
-              ? sin(x * 1.05) * cos(y * 1.05) - (x % 40 < 2 || y % 40 < 2 ? 0.65 : 0)
-              : sin((x + ((x >> 3) % 2 ? y : -y)) * 0.79);
-            height = thread * (fabric ? 19 : 10) + grain * 14;
-            tone = 215 + thread * (fabric ? 24 : 13) + grain * 37;
-            metal = fabric ? 0 : 65;
-            rough = (fabric ? 205 : 128) + thread * 14;
+        const finish = finishes[(x >> 8) + (y >> 8) * 4];
+        switch (finish) {
+          case 'metal': {
+            // Streaks of polish across the directional brushing
+            const rub = sin(x * 0.042 + y * 0.061) * cos(y * 0.041 + 1.8 * sin(0.11 * x));
+            tone = 225 + brush + grain * 24 + rub * 12;
+            height = brush * 0.43 + grain * 7;
+            metal = 183 + rub * 23;
+            rough = 94 + brush + speck * 31 + rub * 26;
             break;
           }
-          case 4: {
+          case 'polymer':
+            tone = 226 + grain * 26 + speck * 10;
+            height = grain * 12;
+            metal = 9;
+            rough = 155 + speck * 39;
+            break;
+          case 'leather': {
+            const fold = cos(y * 0.33 + sin(x * 0.16) + 0.63 * cos(0.61 * y + 0.23 * x));
+            const crease = max(0, 1 - 8 * abs(fold));
+            tone = 219 + grain * 48 + 11 * fold - crease * 57;
+            height = grain * 21 - crease * 22 + 6 * fold;
+            metal = 0;
+            rough = 148 + speck * 41 + crease * 36 - 18 * fold;
+            break;
+          }
+          case 'cloth':
+          case 'weave': {
+            const thread =
+              finish === 'cloth'
+                ? sin(x * 1.57) * cos(y * 1.57) - (x % 28 < 2 || y % 28 < 2 ? 1.12 : 0)
+                : sin((x + ((x >> 4) % 2 ? y : -y)) * 1.26) + 0.45 * sin(y * 1.57);
+            height = thread * 14 + grain * 14;
+            tone = 217 + thread * 28 + grain * 35;
+            metal = 0;
+            rough = 205 + thread * 14;
+            break;
+          }
+          case 'grip': {
             const a = ((x + ((y >> 3) % 2) * 4) % 8) - 4,
               b = (y % 8) - 4;
             const pad = Math.min(1, max(0, (11 - a * a - b * b) / 6));
@@ -152,12 +112,35 @@ function surface() {
             rough = 178 - pad * 24;
             break;
           }
-          case 7:
+          case 'glass':
             height = 0;
             tone = 240 + brush * 0.15;
             metal = 153;
             rough = 34;
             break;
+          case 'walnut': {
+            // Distort the long grain around darker knots in the timber.
+            const flow = y + 8 * sin(x * 0.025 + y * 0.063) + sin(x * 0.113 + y * 0.27);
+            const fiber = sin(flow * 0.67 + 3 * sin(flow * 0.16)) + 0.58 * sin(flow * 1.84);
+            tone = 202 + fiber * 27 + 21 * cos(flow * 0.19) + grain * 37;
+            height = fiber * 4 + grain * 7;
+            metal = 0;
+            rough = 109 + fiber * 15 + speck * 37;
+            break;
+          }
+          case 'oxide':
+          case 'suede':
+          case 'canvas': {
+            // Soft rubbed patches appear in the gloss as well as the dye.
+            const aged = sin(0.17 * x + sin(y * 0.29)) * cos(0.19 * y) + sin(x * 0.065 + y * 0.041);
+            const stitch = finish === 'canvas' ? cos(x * 1.9) * sin(y * 1.5) : 0;
+            const hard = finish === 'oxide';
+            tone = 221 + 13 * aged + 36 * stitch + grain * (hard ? 35 : 52);
+            height = hard ? brush * 0.38 + grain * 10 : grain * 23 + stitch * 15;
+            metal = hard ? 106 + aged * 26 : 0;
+            rough = (hard ? 119 : 211) - aged * 21 + speck * 39;
+            break;
+          }
         }
         relief[p + size] = height;
         image.data[i] = image.data[i + 1] = image.data[i + 2] = tone;
@@ -169,33 +152,28 @@ function surface() {
     for (let p = 0; p < size * size; p++) {
       const i = p * 4,
         j = p + size;
-      const plain = p >= (size * size) / 2;
-      if (plain) orm[i + 1] = 134;
+      const plain = p >= size * decalY;
+      if (plain) orm[i + 1] = 174;
       normals[i] = plain ? 128 : 128 + relief[j - 1] - relief[j + 1];
       normals[i + 1] = plain ? 128 : 128 + relief[j + size] - relief[j - size];
       normals[i + 2] = normals[i + 3] = orm[i + 3] = 255;
     }
     ctx.putImageData(image, 0, 0);
     // Broken hairlines and scattered paint chips, deterministic across rounds.
-    for (let i = 0; i < 530; i++) {
-      const x = random() * 760,
-        y = random() * 256;
-      ctx.strokeStyle = i % 2 ? '#ffffff88' : '#23252b42';
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + random() ** 5 * 36 + 1, y + (random() - 0.5) * 4);
-      ctx.stroke();
+    for (const sample of [0, 1, 2, 6, 8, 9, 10]) {
+      for (let i = 0; i < 230; i++) {
+        const x = (sample % 4) * 256 + random() * 240;
+        const y = Math.floor(sample / 4) * 256 + random() * 256;
+        ctx.strokeStyle = i % 3 ? '#ffffff8c' : '#28201980';
+        ctx.lineWidth = random() * 1.35 + 0.3;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + random() ** 5 * 22 + 1, y + (random() - 0.5) * 7);
+        ctx.stroke();
+      }
     }
-    decals(ctx, random);
+    decals(ctx, decalY, random);
   }, size);
-  const emission = new Uint8Array(8 * 16 * 4);
-  lights.forEach((hex, i) => {
-    const c = new T.Color(hex);
-    emission.set([c.r * 255, c.g * 255, c.b * 255, 255], 4 * (8 * 8 + i));
-  });
-  const emissiveMap = new T.DataTexture(emission, 8, 16);
-  emissiveMap.flipY = true;
-  emissiveMap.needsUpdate = true;
   const packed = dataMap(new Uint8Array(orm.buffer), size);
   return new T.MeshStandardMaterial({
     vertexColors: true,
@@ -205,9 +183,6 @@ function surface() {
     metalnessMap: packed,
     roughnessMap: packed,
     normalMap: dataMap(new Uint8Array(normals.buffer), size),
-    emissiveMap,
-    emissive: 0xffffff,
-    emissiveIntensity: 1.8,
   });
 }
 
@@ -237,33 +212,75 @@ function extrude(points, holes, depth, bevel) {
   return geometry.translate(0, 0, -depth / 2);
 }
 
+// Inset the six faces of a box, then bridge neighboring faces and cap the
+// corners. Sharing the face normals rounds the highlights over each bevel
+// without tessellating the flats (24 vertices and 44 triangles).
+function chamferedBox(w, h, d, radius) {
+  const g = new T.BoxGeometry(w, h, d);
+  if (!radius) return g;
+  const r = Math.min(radius, 0.48 * Math.min(w, h, d));
+  const { position, normal } = g.attributes;
+  const corners = Array.from({ length: 8 }, () => []);
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i),
+      y = position.getY(i),
+      z = position.getZ(i);
+    const corner = (x > 0 ? 1 : 0) | (y > 0 ? 2 : 0) | (z > 0 ? 4 : 0);
+    const axis = normal.getX(i) ? 0 : normal.getY(i) ? 1 : 2;
+    corners[corner][axis] = i;
+    position.setXYZ(
+      i,
+      x - (axis === 0 ? 0 : Math.sign(x) * r),
+      y - (axis === 1 ? 0 : Math.sign(y) * r),
+      z - (axis === 2 ? 0 : Math.sign(z) * r),
+    );
+  }
+  const index = [...g.index.array];
+  for (const [mask, a] of corners.entries()) {
+    const odd = mask === 1 || mask === 2 || mask === 4 || mask === 7;
+    index.push(a[0], a[odd ? 1 : 2], a[odd ? 2 : 1]);
+    for (let axis = 0; axis < 3; axis++) {
+      const bit = 1 << axis;
+      if (mask & bit) continue;
+      const b = corners[mask | bit];
+      const l = (axis + (odd ? 2 : 1)) % 3,
+        r = (axis + (odd ? 1 : 2)) % 3;
+      index.push(a[l], a[r], b[r], b[r], b[l], a[l]);
+    }
+  }
+  return g.setIndex(index);
+}
+
 let sharedSurface;
-// Merge the rigid pieces of each joint. Project each face separately to
-// preserve the scale and direction of the microtexture on thin, long panels.
+// Keep the indexed vertices of curved fabric, dials, fingers, etc. Flat
+// hard-surface panels use a planar projection for each side of the extrusion.
 export function batch(parent, close = false) {
   const parts = [];
-  function add(geometry, tint, x, y, z, rotation = [], cloth = false, label) {
-    const g = geometry.index ? geometry.toNonIndexed() : geometry;
+  function add(g, tint, x, y, z, rotation = [], cloth = false, label) {
     const { position, normal, uv } = g.attributes;
     const [hex, kind] = Array.isArray(tint) ? tint : [tint, cloth ? 'cloth' : 'paint'];
-    const sample = finishes.indexOf(kind);
-    const light = lights.indexOf(hex);
+    const sample = max(0, finishes.indexOf(kind));
+    const metal = kind === 'metal' || kind === 'oxide';
+    const profile = g.type === 'ExtrudeGeometry';
+    const wrap = !profile && g.type !== 'BoxGeometry';
     const ink = new T.Color(hex);
     const colors = new Float32Array(position.count * 3);
     g.computeBoundingBox();
     const center = g.boundingBox.getCenter(new T.Vector3());
     const span = g.boundingBox.getSize(new T.Vector3());
-    const scale = 0.22 / max(span.x, span.y, span.z, close ? 74 : 0.28);
+    const scale = 0.22 / max(span.x, span.y, span.z, close ? 62 : 0.28);
     const u0 = ((sample % 4) + 0.5) / 4,
       v0 = 1 - (Math.floor(sample / 4) + 0.5) / 4;
     for (let i = 0; i < position.count; i++) {
       const nx = abs(normal.getX(i)),
         ny = abs(normal.getY(i)),
         nz = abs(normal.getZ(i));
-      const edge = 1 - max(nx, ny, nz);
-      const relief = kind === 'cloth' || kind === 'leather' || kind === 'grip' ? 0 : edge * 0.11;
-      const inset = geometry.type === 'ExtrudeGeometry' && nz < 0.1;
-      const shade = (0.94 + normal.getY(i) * 0.13 + edge * 0.48) * (inset ? 0.64 : 1);
+      const lip = profile && nz > 0.1 && nz < 0.9;
+      // Broad rubbed flats, exposed alloy along high spots, darker cut edges.
+      const rubbed = lip ? 0.65 + 0.35 * cos(position.getX(i) * 0.38 + position.getY(i) * 0.7) : 0;
+      const relief = rubbed * (metal ? 0.15 : 0.032);
+      const shade =
+        (1 + normal.getY(i) * (wrap ? 0.04 : 0.13) + rubbed * 0.23) * (profile && nz < 0.1 ? 0.82 : 1);
       colors[i * 3] = ink.r * shade + relief;
       colors[i * 3 + 1] = ink.g * shade + relief;
       colors[i * 3 + 2] = ink.b * shade + relief;
@@ -271,23 +288,22 @@ export function batch(parent, close = false) {
         uv.setXY(
           i,
           ((label % 4) + 0.01 + uv.getX(i) * 0.98) / 4,
-          1 - (578 + Math.floor(label / 4) * 96 + (1 - uv.getY(i)) * 92) / 1024,
+          1 - (decalY + 5 + Math.floor(label / 4) * 64 + (1 - uv.getY(i)) * 54) / 1024,
         );
-      } else if (light >= 0) {
-        uv.setXY(i, (light + 0.5) / 8, 1 - 8.5 / 16);
-      } else if (geometry.type === 'LatheGeometry' || geometry.type === 'CylinderGeometry') {
+      } else if (wrap) {
         uv.setXY(i, u0 + (uv.getX(i) - 0.5) * 0.22, v0 + (uv.getY(i) - 0.5) * 0.22);
       } else {
         const dx = position.getX(i) - center.x,
           dy = position.getY(i) - center.y;
         const dz = position.getZ(i) - center.z;
-        const axis = i - (i % 3);
-        const a = abs(normal.getX(axis)),
-          b = abs(normal.getY(axis)),
-          c = abs(normal.getZ(axis));
-        uv.setXY(i, u0 + (a > b && a > c ? dz : dx) * scale, v0 + (b > a && b >= c ? dz : dy) * scale);
+        uv.setXY(
+          i,
+          u0 + (nx > ny && nx > nz ? dz : dx) * scale,
+          v0 + (ny > nx && ny >= nz ? dz : dy) * scale,
+        );
       }
     }
+    if (!g.index) g.setIndex(Array.from({ length: position.count }, (_, i) => i));
     g.setAttribute('color', new T.BufferAttribute(colors, 3));
     if (rotation.length) g.applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(...rotation)));
     parts.push(g.translate(x, y, z));
@@ -295,7 +311,7 @@ export function batch(parent, close = false) {
   return {
     add,
     block(c, x, y, z, w, h, d, r = 0, rot, cloth) {
-      add(r ? new RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d), c, x, y, z, rot, cloth);
+      add(chamferedBox(w, h, d, r), c, x, y, z, rot, cloth);
     },
     oval(c, x, y, z, w, h, d, rot, cloth) {
       add(new T.SphereGeometry(1, 12, 7).scale(w / 2, h / 2, d / 2), c, x, y, z, rot, cloth);

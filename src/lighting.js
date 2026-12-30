@@ -6,47 +6,32 @@ export const skies = {
   blackridge: {
     clouds: 'mist',
     rotation: 2.45,
-    fog: 0.0125,
-    haze: 0x7496a8,
+    fog: 0.013,
+    haze: 0x839fac,
     shafts: 0.012,
-    sun: [-0.72, 0.68, -1],
-    sunlight: 0xffdbaf,
-    power: 4.1,
-    zenith: 0x264663,
-    horizon: 0xa3c8d6,
-    bounce: 0x776959,
-    wet: 0.58,
-    exposure: 0.94,
-  },
-  'port-ember': {
-    clouds: 'dusk',
-    rotation: 0.18,
-    fog: 0.0108,
-    haze: 0xd19485,
-    shafts: 0.011,
-    sun: [0.43, 0.43, -1],
-    sunlight: 0xffa566,
-    power: 5.4,
-    zenith: 0x4b648c,
-    horizon: 0xffcca1,
-    bounce: 0x8b6356,
-    wet: 0.62,
-    exposure: 0.98,
+    sun: [-0.62, 0.73, -1],
+    sunlight: 0xffd09a,
+    power: 4.35,
+    zenith: 0x365570,
+    horizon: 0x9eb5bf,
+    bounce: 0x748086,
+    wet: 0.45,
+    exposure: 0.96,
   },
   sunfall: {
     clouds: 'clouds',
     rotation: 1.7,
     fog: 0.009,
-    haze: 0x99cde2,
-    shafts: 0.006,
-    sun: [-0.84, 1.13, -0.44],
-    sunlight: 0xffe1af,
-    power: 4.05,
-    zenith: 0x2b75ae,
-    horizon: 0xb7e5fc,
-    bounce: 0xd7b17b,
-    wet: 0.41,
-    exposure: 0.9,
+    haze: 0xb6d1d7,
+    shafts: 0.003,
+    sun: [-1, 1.08, 0.44],
+    sunlight: 0xffe2af,
+    power: 4.65,
+    zenith: 0x0067ab,
+    horizon: 0xc3e0ea,
+    bounce: 0xcba878,
+    wet: 0.04,
+    exposure: 0.89,
   },
 };
 
@@ -122,7 +107,7 @@ export function lightSite(renderer, scene, hands, map, panorama, hdr) {
       pmrem.dispose();
     }
   }
-  scene.environmentIntensity = 0.68;
+  scene.environmentIntensity = 0.76;
   hands.environmentIntensity = 0.78;
   const sun = new T.DirectionalLight(t.sunlight, t.power);
   sun.target.position.set(map.width / 2, 2, map.depth / 2);
@@ -132,13 +117,16 @@ export function lightSite(renderer, scene, hands, map, panorama, hdr) {
   shadow.camera.updateProjectionMatrix();
   shadow.bias = -0.00012;
   shadow.normalBias = 0.024;
-  const rim = new T.DirectionalLight(0x8acfff, 0.57);
+  const rim = new T.DirectionalLight(0xc7d7df, 0.38);
   rim.position.set(-direction.x, 0.24, -direction.z);
-  scene.add(sun, sun.target, rim, new T.HemisphereLight(0xc8e3ff, t.bounce, hdr ? 0.85 : 1.85));
+  scene.add(sun, sun.target, rim, new T.HemisphereLight(0xdde5eb, t.bounce, hdr ? 0.8 : 1.8));
   return {
     sun,
     direction,
     haze: t.shafts,
+    drift(elapsed) {
+      dome.material.uniforms.arc.value = t.rotation + elapsed * 0.0018;
+    },
     setShadowSize(size) {
       sun.castShadow = size > 0;
       if (shadow.mapSize.x === size) return;

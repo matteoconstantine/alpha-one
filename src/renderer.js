@@ -1,17 +1,17 @@
 import * as T from 'three';
 import { buildWorld } from './world.js';
 import { animateActor, animateViewModel, createActor, createViewModel } from './models.js';
-import { WEAPONS } from './sim.js';
+import { SPRINT_SPEED, WEAPONS } from './sim.js';
+import { eyeHeight } from './spatial.js';
+import { fieldBag } from './field-bag.js';
 import { Cinema } from './post.js';
 import { ViewMotion } from './view-motion.js';
+import { MovingShadows } from './shadows.js';
+import { atmosphere } from './atmosphere.js';
+import { Impacts } from './impacts.js';
 
 const { lerp, clamp } = T.MathUtils;
 const equipment = Object.keys(WEAPONS);
-const presets = [
-  { ratio: 0.75, pixels: 1_050_000, shadows: 0 },
-  { ratio: 1, pixels: 2_100_000, shadows: 2048 },
-  { ratio: 1.6, pixels: 4_200_000, shadows: 4096 },
-];
 
 function disposeScene(scene) {
   const resources = new Set();
@@ -34,6 +34,9 @@ const state = (a, time) => ({
   pitch: a.pitch,
   fire: a.flash / 0.065,
   dead: !a.alive,
+  crouch: a.crouch,
+  sprint: Number(a.sprint),
+  action: Number(a.acting),
   reload: a.reload ? 1 - a.reload / WEAPONS[a.weapon].reload : 0,
 });
 
@@ -89,8 +92,7 @@ class Brass {
   }
 }
 
-// A single instanced contact layer grounds feet even where the sun is
-// occluded, or when dynamic shadows have been disabled.
+// A single instanced contact layer grounds feet even where the sun is occluded.
 function contacts(count) {
   const size = 64;
   const alpha = new Uint8Array(size * size);
@@ -119,7 +121,8 @@ function contacts(count) {
 }
 
 export class GameView {
-  constructor(canvas) {
+  constructor(canvas, settings = {}) {
+    this.settings = settings;
     this.renderer = new T.WebGLRenderer({
       canvas,
       powerPreference: 'high-performance',
@@ -128,6 +131,7 @@ export class GameView {
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     // Three r187 folds the former PCFSoft variant into radius-filtered PCF.
     this.renderer.shadowMap.type = T.PCFShadowMap;
+    this.renderer.shadowMap.enabled = true;
     this.hdr =
       this.renderer.extensions.has('EXT_color_buffer_float') ||
       this.renderer.extensions.has('EXT_color_buffer_half_float');
@@ -136,7 +140,7 @@ export class GameView {
     this.overlay = new T.PerspectiveCamera(64, 1, 0.01, 5);
     this.hands = new T.Scene();
     this.key = new T.DirectionalLight(0xffedcc, 2.7);
-    const rim = new T.DirectionalLight(0x8bcfff, 1.8);
+    const rim = new T.DirectionalLight(0xd1deea, 1.38);
     rim.position.set(3, 1, -2);
     this.localFlash = new T.PointLight(0xffab58, 0, 1.55);
     this.worldFlash = new T.PointLight(0xff963e, 0, 5);
@@ -147,7 +151,8 @@ export class GameView {
     this.brass = new Brass(this.hands);
     this.motion = new ViewMotion();
     this.time = 0;
-    this.actors = Array.from({ length: 11 }, (_, i) => createActor(Math.floor(i / 5)));
+    this.actors = Array.from({ length: 11 }, (_, i) => createActor(Math.floor(i / 5), i % 5));
+    this.case = fieldBag();
     this.contacts = contacts(this.actors.length);
     this.contactMatrix = new T.Matrix4();
     this.poses = this.actors.map(() => ({ x: 0, z: 0, yaw: 0 }));
@@ -165,13 +170,28 @@ export class GameView {
     this.effect = 0;
   }
 
-  async load(map, quality) {
+  async load(map, mode) {
     this.clear();
     const scene = (this.scene = new T.Scene());
-    this.world = await buildWorld(scene, map, this.renderer, this.hands, this.hdr);
-    this.key.color.copy(this.world.lights.sun.color);
-    scene.add(...this.actors, this.contacts, this.worldFlash, this.remoteFlash);
-    this.resize(quality);
+    this.world = await buildWorld(scene, map, this.renderer, this.hands, this.hdr, mode);
+    const { lights } = this.world;
+    this.key.color.copy(lights.sun.color);
+    lights.setShadowSize(Math.min(this.renderer.capabilities.maxTextureSize, 4096));
+    this.shadows = new MovingShadows(scene, lights.sun, [...this.actors, this.case]);
+    this.weather = atmosphere(scene, map);
+    this.impacts = new Impacts(scene);
+    if (this.hdr)
+      this.post = new Cinema(
+        this.renderer,
+        scene,
+        this.camera,
+        this.hands,
+        this.overlay,
+        lights.sun,
+        lights.haze,
+      );
+    scene.add(...this.actors, this.contacts, this.case, this.worldFlash, this.remoteFlash);
+    this.resize();
     for (const fx of this.pool) {
       scene.add(fx.trail, fx.dust);
     }
@@ -179,53 +199,38 @@ export class GameView {
 
   clear() {
     if (!this.scene) return;
+    this.shadows.dispose();
+    this.impacts = null;
+    this.weather = null;
     this.post?.dispose();
     this.post = null;
     this.world?.lights.dispose();
     this.world = null;
-    this.quality = null;
     // Actors and transient effects share geometry across deployments.
-    this.scene.remove(...this.actors, this.contacts, this.worldFlash, this.remoteFlash);
+    this.scene.remove(...this.actors, this.contacts, this.case, this.worldFlash, this.remoteFlash);
     for (const fx of this.pool) this.scene.remove(fx.trail, fx.dust);
     disposeScene(this.scene);
     this.scene = null;
     this.renderer.renderLists.dispose();
   }
 
-  resize(quality) {
+  resize() {
     if (!this.world) return;
-    const {
-      renderer,
-      world: { lights, resizeWater },
-    } = this;
+    const { renderer } = this;
     const width = Math.max(1, innerWidth),
       height = Math.max(1, innerHeight);
-    if (!this.hdr) quality = 0;
-    const { ratio, pixels, shadows } = presets[quality];
-    if (quality !== this.quality) {
-      this.post?.dispose();
-      this.quality = quality;
-      renderer.shadowMap.enabled = !!shadows;
-      lights.setShadowSize(Math.min(renderer.capabilities.maxTextureSize, shadows));
-      this.post =
-        quality === 0
-          ? null
-          : new Cinema(
-              renderer,
-              this.scene,
-              this.camera,
-              this.hands,
-              this.overlay,
-              lights.sun,
-              lights.haze,
-              quality === 2,
-            );
-    }
-    const scale = Math.min(devicePixelRatio, ratio, Math.sqrt(pixels / (width * height)));
+    // Use the full renderer on every deployment. Bound the intermediate HDR
+    // targets on HiDPI and ultrawide displays, including viewport resizes.
+    const scale = Math.min(
+      devicePixelRatio,
+      1.6,
+      Math.sqrt(4_200_000 / (width * height)),
+      renderer.capabilities.maxTextureSize / Math.max(width, height),
+    );
     renderer.setDrawingBufferSize(width, height, scale);
     const size = renderer.getDrawingBufferSize(new T.Vector2());
     this.post?.resize(size.x, size.y);
-    resizeWater(size.x, size.y, quality);
+    this.world.resizeWater(size.x, size.y, this.hdr);
     for (const cam of [this.camera, this.overlay]) {
       cam.aspect = width / height;
       cam.updateProjectionMatrix();
@@ -235,12 +240,13 @@ export class GameView {
   // The simulation ticks at 60 Hz. Retain just one previous snapshot so
   // actor translation can be interpolated without adding latency to look.
   captureTick(match) {
-    for (let i = 0; i < this.poses.length; i++) {
-      const a = match.agents[i] || match.hostage;
+    for (let i = 0; i < match.bodies.length; i++) {
+      const a = match.bodies[i];
       const prev = this.poses[i];
       prev.x = a.x;
       prev.z = a.z;
       prev.yaw = a.yaw;
+      prev.eye = eyeHeight(a);
     }
   }
 
@@ -255,17 +261,21 @@ export class GameView {
   startRound(match) {
     this.follow(match.view);
     this.captureTick(match);
+    this.scene.userData.refreshWater = true;
     this.remoteFlash.intensity = 0;
     for (const fx of this.pool) fx.life = 0;
+    this.impacts?.clear();
   }
 
-  shot({ agent, x, y, z, target }, view) {
+  shot(event, view) {
+    const { agent, x, y, z, target } = event;
+    this.impacts?.emit(event);
     const fx = this.pool[this.effect++ % this.pool.length];
     fx.life = 0.14;
     const pos = fx.trail.geometry.attributes.position;
     const dx = Math.cos(agent.yaw) * 0.18,
       dz = Math.sin(agent.yaw) * 0.18;
-    pos.setXYZ(0, agent.x + dx, 1.42, agent.z + dz);
+    pos.setXYZ(0, agent.x + dx, eyeHeight(agent) - 0.18, agent.z + dz);
     pos.setXYZ(1, x, y, z);
     pos.needsUpdate = true;
     fx.trail.frustumCulled = false;
@@ -277,7 +287,7 @@ export class GameView {
     const ahead = 0.55 * Math.cos(agent.pitch);
     flash.position.set(
       agent.x + dx + ahead * Math.sin(agent.yaw),
-      1.45 + 0.55 * Math.sin(agent.pitch),
+      eyeHeight(agent) - 0.15 + 0.55 * Math.sin(agent.pitch),
       agent.z + dz - ahead * Math.cos(agent.yaw),
     );
     if (local) {
@@ -289,9 +299,12 @@ export class GameView {
 
   draw(match, dt, alpha = 1, yaw = match.view.yaw, pitch = match.view.pitch) {
     const { camera, renderer, overlay, actors, motion } = this;
-    const { view, agents, hostage } = match;
+    const { view, agents, hostage, bomb } = match;
     if (view !== this.following) this.follow(view);
     this.time += dt;
+    this.scene.userData.elapsed = this.time;
+    this.world.lights.drift(this.time);
+    this.impacts?.step(dt);
     for (const a of agents) {
       const model = actors[a.id];
       model.visible = a !== view;
@@ -302,15 +315,20 @@ export class GameView {
       model.rotation.y = -prev.yaw - alpha * Math.atan2(Math.sin(delta), Math.cos(delta));
       animateActor(model, state(a, this.time + a.id * 0.5));
     }
-    actors[10].position.set(
-      lerp(this.poses[10].x, hostage.x, alpha),
-      0,
-      lerp(this.poses[10].z, hostage.z, alpha),
-    );
-    actors[10].rotation.y = hostage.leader
-      ? Math.atan2(hostage.x - hostage.leader.x, hostage.z - hostage.leader.z)
-      : Math.PI;
-    animateActor(actors[10], { time: this.time, speed: hostage.moving ? 4 : 0, dead: !hostage.hp });
+    actors[10].visible = !!hostage;
+    if (hostage) {
+      actors[10].position.set(
+        lerp(this.poses[10].x, hostage.x, alpha),
+        0,
+        lerp(this.poses[10].z, hostage.z, alpha),
+      );
+      actors[10].rotation.y = hostage.leader
+        ? Math.atan2(hostage.x - hostage.leader.x, hostage.z - hostage.leader.z)
+        : Math.PI;
+      animateActor(actors[10], { time: this.time, speed: hostage.moving ? 4 : 0, dead: !hostage.hp });
+    }
+    this.case.visible = !!bomb?.position;
+    if (this.case.visible) this.case.position.set(bomb.position.x, 0.01, bomb.position.z);
     this.contacts.count = 0;
     for (const actor of actors) {
       if (!actor.visible) continue;
@@ -332,18 +350,24 @@ export class GameView {
     const prev = this.poses[view.id];
     const vx = (view.x - prev.x) * 60,
       vz = (view.z - prev.z) * 60;
-    const speed = view.moving ? Math.min(Math.hypot(vx, vz), 4.8) : 0;
+    const speed = view.moving ? Math.min(Math.hypot(vx, vz), SPRINT_SPEED) : 0;
     const strafe = (vx * Math.cos(view.yaw) + vz * Math.sin(view.yaw)) / Math.max(1, speed);
     motion.update(dt, view, speed, clamp(strafe, -1, 1));
-    const { aim, stride, kick, flash, sprint } = motion;
-    const weight = (motion.speed / 4.8) * (1 - aim * 0.89);
+    const { aim, stride, kick, flash, sprint, action } = motion;
+    const steady = this.settings.steady;
+    const weight = steady ? 0 : (motion.speed / 4.8) * (1 - aim * 0.89);
     const bob = Math.cos(2 * stride) * (0.009 + 0.012 * sprint) * weight;
     const roll = -0.014 * motion.strafe * (1 - 0.7 * aim) + Math.sin(stride) * 0.007 * weight - kick * 0.004;
-    const rise = view.recoil * 0.65 + kick * (0.017 - 0.009 * aim);
-    camera.position.set(lerp(prev.x, view.x, alpha), 1.6 + bob, lerp(prev.z, view.z, alpha));
-    camera.rotation.set(clamp(pitch + rise, -1.56, 1.56), -yaw, roll, 'YXZ');
-    camera.fov = motion.fov;
+    const rise = view.recoil * 0.65 + (steady ? 0 : kick * (0.017 - 0.009 * aim));
+    camera.position.set(
+      lerp(prev.x, view.x, alpha),
+      lerp(prev.eye, eyeHeight(view), alpha) + bob,
+      lerp(prev.z, view.z, alpha),
+    );
+    camera.rotation.set(clamp(pitch + rise, -1.56, 1.56), -yaw, steady ? 0 : roll, 'YXZ');
+    camera.fov = motion.fov + ((this.settings.fov ?? 71) - 71 - (steady ? sprint * 3 : 0)) * (1 - aim);
     camera.updateProjectionMatrix();
+    this.weather?.(this.time, camera);
     this.worldFlash.intensity = flash * 12;
     if (view.alive) {
       const selected = equipment.indexOf(view.weapon);
@@ -354,12 +378,13 @@ export class GameView {
         aim,
         stride,
         sprint,
+        action,
         kick,
         fire: flash,
-        speed: motion.speed,
-        strafe: motion.strafe,
-        swayX: motion.swayX,
-        swayY: motion.swayY,
+        speed: steady ? 0 : motion.speed,
+        strafe: steady ? 0 : motion.strafe,
+        swayX: steady ? 0 : motion.swayX,
+        swayY: steady ? 0 : motion.swayY,
       });
       // The hands are in camera space. Rotate key and probe back into that
       // space so specular highlights move when turning toward the sun.
@@ -374,6 +399,7 @@ export class GameView {
         this.eject = false;
       }
     }
+    this.shadows.draw(renderer, this.scene);
     if (this.post) this.post.draw(dt, view.alive, aim);
     else {
       renderer.clear();

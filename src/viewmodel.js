@@ -4,14 +4,14 @@ import { aperture, designs, shell } from './viewmodel-shells.js';
 
 const { sin, cos, PI } = Math;
 const { clamp, damp, smoothstep } = T.MathUtils;
-const hide = [0x252c30, 'leather'],
-  black = [0x10171b, 'polymer'];
-const flex = [0x363c40, 'grip'],
-  pad = [0x394248, 'polymer'];
-const navy = [0x364554, 'cloth'],
-  webbing = [0x252d34, 'weave'];
-const steel = [0x86949c, 'metal'],
-  stitch = 0xa9ac9a;
+const hide = [0x66513c, 'suede'],
+  black = [0x23211d, 'polymer'];
+const flex = [0x342f28, 'grip'],
+  pad = [0x423c30, 'leather'];
+const fatigue = [0x6f7150, 'cloth'],
+  webbing = [0x4a4834, 'weave'];
+const steel = [0x767367, 'oxide'],
+  stitch = 0xbba887;
 
 function sleeve(b, left) {
   const s = left ? -1 : 1;
@@ -26,7 +26,7 @@ function sleeve(b, left) {
     b.add(new T.LatheGeometry(path, 18), c, ...start.toArray(), rot);
   };
   // Scalloped folds, double piping, webbing and a molded closure.
-  cuff(navy, [
+  cuff(fatigue, [
     [46, 88],
     [59, 95],
     [65, 109],
@@ -73,7 +73,7 @@ function sleeve(b, left) {
   const badge = new T.Euler().setFromRotationMatrix(
     frame.clone().multiply(new T.Matrix4().makeRotationZ(PI)),
   );
-  b.mark('A1', 0xe7e1c8, ...point(1, 73, 63), 35, 23, badge.toArray().slice(0, 3));
+  b.mark('ALLIES', 0xe7e1c8, ...point(1, 73, 63), 43, 17, badge.toArray().slice(0, 3));
   for (const x of [-20, 20]) {
     b.block(steel, ...point(x, 73, 63), 2, 19, 2, 0, rot);
     b.block(black, ...point(x, 136, 67), 9, 37, 8, 1, rot);
@@ -196,78 +196,63 @@ function glassFilm(index, kit) {
   const [w, h] = kit.window;
   return texture((ctx, n) => {
     const tint = ctx.createRadialGradient(n * 0.48, n * 0.52, n * 0.05, n * 0.5, n * 0.5, n * 0.68);
-    tint.addColorStop(0, '#061b290d');
-    tint.addColorStop(0.49, '#1a3c531c');
-    tint.addColorStop(0.81, '#08668768');
-    tint.addColorStop(1, '#39f6ffbf');
+    tint.addColorStop(0, '#1e272509');
+    tint.addColorStop(0.49, '#2c353320');
+    tint.addColorStop(0.81, '#283b385c');
+    tint.addColorStop(1, '#1c1b16a1');
     ctx.fillStyle = tint;
     ctx.fillRect(0, 0, n, n);
     const coat = ctx.createLinearGradient(0, 0, n * 0.65, n);
-    coat.addColorStop(0, '#6862ff88');
-    coat.addColorStop(0.29, '#66d7ff29');
-    coat.addColorStop(0.3, '#91eefa08');
-    coat.addColorStop(0.7, '#00457d00');
-    coat.addColorStop(1, '#ff884068');
+    coat.addColorStop(0, '#cbbdad61');
+    coat.addColorStop(0.29, '#ccdacc17');
+    coat.addColorStop(0.3, '#adcdca08');
+    coat.addColorStop(0.7, '#36453e00');
+    coat.addColorStop(1, '#bd67302f');
     ctx.fillStyle = coat;
     ctx.fillRect(0, 0, n, n);
     ctx.translate(n / 2, n / 2);
     ctx.scale(n / w, -n / h);
-    ctx.strokeStyle = '#9ef6ff93';
+    ctx.strokeStyle = '#aaa79266';
     ctx.lineWidth = 0.6;
     ctx.beginPath();
     for (const [x, y] of aperture(index, -1.4)) ctx.lineTo(x, y);
     ctx.closePath();
     ctx.stroke();
-    ctx.fillStyle = '#85ecffa1';
-    for (let i = -3; i <= 3; i++) {
-      for (const s of [-1, 1]) ctx.fillRect(s * (w / 2 - 6) - 1, i * 3, i === 0 ? 3 : 1.1, 0.55);
-    }
   }, 512);
 }
 
-function projection(index, kit) {
+function projection(index) {
   return texture((ctx, n) => {
     ctx.translate(n / 2, n / 2);
     ctx.scale(n / 32, n / 32);
-    const hue = `#${kit.lamp.toString(16).padStart(6, '0')}`;
+    const hue = '#eb4123';
     ctx.beginPath();
-    if (index === 0) {
-      for (const a of [0, PI]) {
-        ctx.moveTo(cos(a - 0.99) * 6, sin(a - 0.99) * 6);
-        ctx.arc(0, 0, 6, a - 0.99, a + 0.99);
+    if (index === 1) ctx.arc(0, 0, 6, 0, 2 * PI);
+    if (index === 2) {
+      for (let i = 0; i < 3; i++) {
+        ctx.moveTo(4, 0);
+        ctx.lineTo(15, 0);
+        ctx.rotate(PI / 2);
       }
-    } else if (index === 1) {
-      ctx.moveTo(-5, 8);
-      ctx.lineTo(0, 4);
-      ctx.lineTo(5, 8);
-    } else {
-      ctx.arc(0, 0, 7.4, 0, 2 * PI);
-    }
-    for (let i = 0; i < 4; i++) {
-      if (index !== 1 || i % 2 === 0) {
-        ctx.moveTo(index === 1 ? 5 : 9, 0);
-        ctx.lineTo(13, 0);
-      }
-      ctx.rotate(PI / 2);
     }
     ctx.strokeStyle = '#041322cc';
     ctx.lineWidth = 1.35;
     ctx.stroke();
-    ctx.strokeStyle = hue;
-    ctx.lineWidth = 0.6;
+    ctx.strokeStyle = index === 1 ? '#a93220' : '#2a211d';
+    ctx.lineWidth = 0.52;
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(0, 0, 0.92, 0, 2 * PI);
+    ctx.arc(0, 0, 1.05, 0, 2 * PI);
     ctx.strokeStyle = '#040d17dd';
     ctx.stroke();
     ctx.fillStyle = hue;
     ctx.shadowColor = hue;
-    ctx.shadowBlur = 8;
+    ctx.shadowBlur = 3;
     ctx.fill();
   }, 256);
 }
 
-function hologram(parent, kit, index) {
+function lensLayers(parent, kit, index) {
   const [w, h] = kit.window;
   const lens = new T.ShapeGeometry(contour(aperture(index, 0.3)));
   const { position, uv } = lens.attributes;
@@ -288,8 +273,8 @@ function hologram(parent, kit, index) {
     mesh.renderOrder = order;
     parent.add(mesh);
   };
-  layer('lens', lens, glassFilm(index, kit), 1.55, 1);
-  layer('reticle', new T.PlaneGeometry(32, 32), projection(index, kit), 5, 2);
+  layer('lens', lens, glassFilm(index, kit), 1, 1);
+  layer('reticle', new T.PlaneGeometry(32, 32), projection(index), 2.6, 2);
 }
 
 // All three rigs share the gloves' geometry and textures, not their joints.
@@ -305,7 +290,7 @@ export function buildView(index) {
   left.position.set(...kit.palm);
   right.position.set(22, -89, 18);
   frame.add(left, right);
-  hologram(art, kit, index);
+  lensLayers(art, kit, index);
   return root;
 }
 
@@ -323,6 +308,8 @@ export function poseView(
     swayY = 0,
     stride = time * 9.8,
     sprint = 0,
+    crouch = 0,
+    action = 0,
     strafe = 0,
     kick = fire,
   },
@@ -340,11 +327,12 @@ export function poseView(
   const loose = 1 - aim;
   const raise = smoothstep(reload, 0, 0.25) - smoothstep(reload, 0.73, 1);
   const grasp = smoothstep(reload, 0.06, 0.26) - smoothstep(reload, 0.72, 0.93);
-  const float = smoothstep(reload, 0.23, 0.43) - smoothstep(reload, 0.49, 0.7);
+  const pause = [0.37, 0.45, 0.42][index];
+  const float = smoothstep(reload, 0.2, pause) - smoothstep(reload, pause + 0.08, 0.69);
   const settle = smoothstep(reload, 0.62, 0.71) - smoothstep(reload, 0.71, 0.8);
-  const run = sprint * (1 - raise);
-  const step = sin(stride - 0.3) * walk;
-  const land = cos(stride * 2 + 0.3) * walk;
+  const run = sprint * (1 - raise) * (1 - action);
+  const step = sin(stride - 0.3) * walk * (1 - 0.35 * crouch);
+  const land = cos(stride * 2 + 0.3) * walk * (1 - 0.45 * crouch);
   const breath = sin(time * 1.86);
   const impact = clamp(kick, 0, 1) * (index === 0 ? 1.12 : index === 1 ? 0.68 : 1);
   const jolt = fire * 0.45 + impact * 0.55;
@@ -359,7 +347,9 @@ export function poseView(
         raise * 0.008 -
         float * 0.017),
     loose *
-      ((index === 0 ? -0.049 : -0.055) +
+      ((index === 0 ? -0.065 : -0.075) -
+        0.32 * action +
+        0.012 * crouch +
         0.003 * cos(time * 2.19) +
         (0.007 + 0.012 * run) * land -
         0.071 * run +
@@ -377,7 +367,8 @@ export function poseView(
   group.rotation.set(
     loose * (0.078 + 0.012 * land + y * 0.8 - 0.25 * run + 0.14 * raise - 0.054 * float) +
       impact * (0.024 + 0.11 * loose) +
-      0.005 * land,
+      0.005 * land -
+      0.54 * action,
     loose * (0.245 + 0.018 * step + 0.71 * run + x * 0.85 + 0.36 * raise + 0.08 * float) +
       impact * 0.015 * sin(time * 13),
     loose * (-0.056 - lean * 0.08 + 0.25 * run - 0.68 * raise + 0.17 * float - x * 0.47) +
@@ -386,14 +377,14 @@ export function poseView(
     'YXZ',
   );
 
-  j.reticle.material.opacity = 0.26 + 0.74 * smoothstep(aim, 0.1, 0.86);
-  j.drive.position.z = index === 1 ? 0 : (index === 0 ? 26 : 17) * jolt + 13 * grasp - 4 * settle;
-  j.drive.rotation.x = index === 1 ? 2 * PI * smoothstep(reload, 0.09, 0.89) + 0.82 * jolt : 0;
-  j.core.position.set(core[0] - 55 * float, core[1] - 135 * float + 5 * settle, core[2] + 45 * float);
+  j.reticle.material.opacity = smoothstep(aim, 0.05, 0.78);
+  j.drive.position.z = [20, 6, 10][index] * jolt + 9 * grasp - 3 * settle;
+  const withdraw = [103, 144, 162][index] * float;
+  j.core.position.set(core[0] - 55 * float, core[1] - withdraw + 5 * settle, core[2] + 45 * float);
   j.core.rotation.set(0.4 * float, -0.18 * float, -0.32 * float);
   j.left.position.set(
     palm[0] - 29 * grasp - 55 * float,
-    palm[1] - 18 * grasp - 135 * float + 6 * settle - jolt * 4,
+    palm[1] - [53, 20, 17][index] * grasp - withdraw + 6 * settle - jolt * 4,
     palm[2] + (core[2] - palm[2] + 21) * grasp + 45 * float - jolt * 7,
   );
   j.left.rotation.set(0.28 * grasp + 0.4 * float - 0.03 * jolt, -0.16 * grasp, -0.23 * grasp - 0.32 * float);

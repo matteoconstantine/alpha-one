@@ -51,21 +51,9 @@ export async function loadSurfaces(map, sky, aniso) {
 export function siteMaterial(type, maps, atlas, instanced) {
   const closed = instanced && type !== 'leaf' && type !== 'pine';
   const options = { vertexColors: !instanced, side: closed ? T.FrontSide : T.DoubleSide };
-  const lit = (strength) =>
-    new T.MeshBasicMaterial({
-      ...options,
-      color: new T.Color().setScalar(strength),
-    });
   switch (type) {
-    case 'neon':
-      return lit(7.5);
     case 'light':
-      return lit(3.8);
-    case 'display': {
-      const display = lit(3.15);
-      display.map = atlas;
-      return display;
-    }
+      return new T.MeshBasicMaterial({ ...options, color: new T.Color().setScalar(2.45) });
     case 'label':
       return new T.MeshStandardMaterial({ ...options, map: atlas, alphaTest: 0.34, roughness: 0.56 });
     case 'glass':
@@ -116,6 +104,7 @@ export function wetGround(scene, map, surface, paint, mask, wetness) {
     groundDetail: { value: surface.map },
     wetMask: { value: mask },
     rain: { value: wetness },
+    clock: { value: 0 },
     // Normalize the lighter promenade scan separately from the dark asphalt.
     aggregateGain: { value: paving ? 2.05 : 4.25 },
     reflection: mirror.tDiffuse,
@@ -136,7 +125,7 @@ export function wetGround(scene, map, surface, paint, mask, wetness) {
     shader.fragmentShader =
       `
       uniform sampler2D groundDetail, wetMask, reflection;
-      uniform float rain, aggregateGain;
+      uniform float rain, aggregateGain, clock;
       uniform bool useMirror;
       varying vec4 mirrorUV;
       ` +
@@ -172,6 +161,17 @@ export function wetGround(scene, map, surface, paint, mask, wetness) {
           '#include <opaque_fragment>',
           /* glsl */ `
         if (useMirror && wet > .001 && mirrorUV.w > 0.) {
+          // A single expanding ring in each irregularly timed patch. Fade
+          // subpixel ripples in the distance to keep the horizon stable.
+          if (rain > .1 && vViewPosition.z < 12.) {
+            vec2 cell = vNormalMapUv * 18.;
+            vec2 p = fract(cell) - .5;
+            float seed = fract(dot(floor(cell), vec2(.3419, .618)));
+            float life = fract(clock * 1.15 + seed);
+            float wave = (length(p) - life * .48) * 42.;
+            ripple += p * exp(-wave*wave*.14) * sin(wave) * (1. - life)
+                    * (1. - smoothstep(3., 12., vViewPosition.z));
+          }
           vec2 st = mirrorUV.xy / mirrorUV.w + ripple * vec2(.018,.055);
           vec2 edge = min(st, 1. - st);
           float coverage = smoothstep(.0,.035,min(edge.x, edge.y));
@@ -197,19 +197,38 @@ export function wetGround(scene, map, surface, paint, mask, wetness) {
   floor.receiveShadow = true;
   scene.add(floor);
   const reflect = floor.onBeforeRender;
-  let refresh = 0,
-    frame = 0;
-  floor.onBeforeRender = function (...args) {
-    if (refresh && frame++ % refresh === 0) reflect.apply(this, args);
+  const position = new T.Vector3();
+  const orientation = new T.Quaternion();
+  let lastTime = -1,
+    lastFov;
+  // The reflector matrix belongs to its image. Reusing the pair projects
+  // the last world-space reflection correctly as the viewer turns. Refresh
+  // immediately for movement, zoom or cuts, and at 15 Hz for moving figures.
+  floor.onBeforeRender = (renderer, scene, camera) => {
+    const now = (uniforms.clock.value = scene.userData.elapsed ?? 0);
+    if (!uniforms.useMirror.value) return;
+    if (
+      !scene.userData.refreshWater &&
+      now - lastTime < 1 / 15 &&
+      position.distanceToSquared(camera.position) < 0.016 &&
+      Math.abs(orientation.dot(camera.quaternion)) > 0.998 &&
+      Math.abs(camera.fov - lastFov) < 3
+    )
+      return;
+    scene.userData.refreshWater = false;
+    lastTime = now;
+    lastFov = camera.fov;
+    orientation.copy(camera.quaternion);
+    position.copy(camera.position);
+    reflect.call(floor, renderer, scene, camera);
   };
-  return (width, height, quality) => {
-    const fraction = [0, 0.43, 0.7][quality];
-    refresh = [0, 2, 1][quality];
-    frame = 0;
-    uniforms.useMirror.value = refresh > 0;
-    uniforms.reflection.value = refresh ? floor.getRenderTarget().texture : surface.map;
-    floor
-      .getRenderTarget()
-      .setSize(Math.max(1, Math.round(width * fraction)), Math.max(1, Math.round(height * fraction)));
+  return (width, height, hdr) => {
+    scene.userData.refreshWater = true;
+    uniforms.useMirror.value = hdr;
+    uniforms.reflection.value = hdr ? floor.getRenderTarget().texture : surface.map;
+    if (hdr)
+      floor
+        .getRenderTarget()
+        .setSize(Math.max(1, Math.round(width * 0.7)), Math.max(1, Math.round(height * 0.7)));
   };
 }
