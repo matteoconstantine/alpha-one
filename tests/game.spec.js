@@ -52,6 +52,9 @@ async function capture(page, testInfo, name) {
 
 test('lobby, local profile, consolidated settings and saved match setup', async ({ page }, testInfo) => {
   await page.goto('/');
+  await expect(page).toHaveTitle(/Open Strike/);
+  await expect(page.locator('.brand')).toHaveText('Open Strike');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Open Strike');
   const gear = page.getByRole('button', { name: 'Settings' });
   const mute = page.getByLabel('Mute sound');
   await expect(page.locator('#maps button')).toHaveCount(2);
@@ -84,6 +87,7 @@ test('lobby, local profile, consolidated settings and saved match setup', async 
   await page.getByText('Bomb Defusal').click();
   await page.locator('[data-role=attack]').click();
   await expect(page.locator('#brief')).toContainText('Plant at A or B');
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['open-strike-v1']);
   await page.reload();
   await expect(page.locator('#levels [aria-pressed=true]')).toHaveText('Specialist');
   await expect(page.locator('#maps [aria-pressed=true]')).toContainText('Sunfall');
@@ -102,6 +106,14 @@ test('lobby, local profile, consolidated settings and saved match setup', async 
   ]) {
     await page.setViewportSize({ width, height });
     await expect(page.locator('.deploy')).toBeInViewport({ ratio: 1 });
+    const fits = await page.evaluate(() => {
+      const title = document.createRange();
+      title.selectNodeContents(document.querySelector('h1'));
+      const brand = document.querySelector('.brand').getBoundingClientRect();
+      const tools = document.querySelector('.tools').getBoundingClientRect();
+      return title.getBoundingClientRect().right <= innerWidth && brand.right <= tools.left;
+    });
+    expect(fits).toBe(true);
   }
 });
 

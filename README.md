@@ -1,4 +1,4 @@
-# Alpha One
+# Open Strike
 
 An original, single-player 5v5 FPS for desktop browsers. Join the **Allies** alongside four AI squadmates against five AI **Hostiles**. Play Hostage Rescue or either side of Bomb Defusal on two maps. Everything runs locally: no accounts, matchmaking, external asset requests or game installation.
 
@@ -38,7 +38,7 @@ The compass and radar update with the objective. Only your squad appears on rada
 
 Start with $2,000 and a Service Pistol. The shop is available only during the buy phase. Choose a Compact SMG ($1,400) or Patrol Rifle ($2,700) as your primary. A Kevlar vest costs $600. Only Defusal defenders can buy a kit ($400). The pistol stays available in slot 2. Replacing a primary gives no refund. Survivors keep their equipment and remaining armor; ammunition replenishes between rounds. A win pays $2,800 and a loss $1,900, up to $9,000. Enemy eliminations, plants and defuses pay $300 each. Eliminating a teammate costs $600 and killing the hostage costs $1,000.
 
-Both modes share a skill rank from Rookie to Colonel. Wins earn more points at higher difficulty; eliminations, assists and objective contributions offset losses. Every 100 points advances a tier. Leaving early does not count. The game keeps rank, stats, history, settings and match setup in `localStorage` on this browser and origin (`alpha-one-v1`). Existing profiles retain their rank and earlier results are counted as Rescue. Clearing site data resets everything. Private browsing may prevent persistence.
+Both modes share a skill rank from Rookie to Colonel. Wins earn more points at higher difficulty; eliminations, assists and objective contributions offset losses. Every 100 points advances a tier. Leaving early does not count. The game keeps rank, stats, history, settings and match setup in `localStorage` on this browser and origin (`open-strike-v1`). Existing profiles retain their rank and earlier results are counted as Rescue. Clearing site data resets everything. Private browsing may prevent persistence.
 
 ### Operations
 
@@ -91,4 +91,4 @@ The surface generator uses seeded, tileable fields. Its color maps are sRGB; nor
 
 ## License
 
-Project code and original artwork: [MIT](LICENSE). See [asset credits](CREDITS.md) for public-domain and CC0 sources and dependency licenses. Alpha One is independent and uses no assets from another game.
+Project code and original artwork: [MIT](LICENSE). See [asset credits](CREDITS.md) for public-domain and CC0 sources and dependency licenses. Open Strike is independent and uses no assets from another game.

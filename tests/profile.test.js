@@ -109,3 +109,20 @@ test('the two climates have stable IDs and archived results never get relabeled 
     assert.deepEqual(load(store), profile);
   }
 });
+
+test('saves from before the rename move to the new storage key', () => {
+  const storage = new Map([['alpha-one-v1', JSON.stringify({ rating: 205, map: 'sunfall' })]]);
+  const store = {
+    getItem: (key) => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: (key) => storage.delete(key),
+  };
+  const profile = load(store);
+  assert.equal(profile.rating, 205);
+  assert.equal(profile.map, 'sunfall');
+  assert.deepEqual([...storage.keys()], ['open-strike-v1']);
+  storage.set('alpha-one-v1', JSON.stringify({ rating: 5 }));
+  assert.equal(load(store).rating, 205);
+  const readOnly = { getItem: (key) => (key === 'alpha-one-v1' ? '{"rating":120}' : null) };
+  assert.equal(load(readOnly).rating, 120);
+});

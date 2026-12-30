@@ -1,4 +1,4 @@
-# Alpha One asset credits
+# Open Strike asset credits
 
 All runtime assets are bundled locally. The maps, geometry, character rigs, fictional equipment, interface graphics, sound synthesis, tree sprite and particle layers were created for this project. The lobby map photographs were cropped, color graded and compressed to illustrate fictional locations; no endorsement is implied.
 
@@ -10,7 +10,7 @@ All runtime assets are bundled locally. The maps, geometry, character rigs, fict
 
 ## Lobby
 
-- `public/art/riverside.webp`: original AI-generated portrait of a fictional member of the Allies, created for Alpha One.
+- `public/art/riverside.webp`: original AI-generated portrait of a fictional member of the Allies, created for Open Strike.
 - `public/art/lobby.webp`: composite of that portrait with the Blackridge landscape plate below.
 - Blackridge: [Kurobe Dam](https://commons.wikimedia.org/wiki/File:Kurobe_Dam_-_AlpineRoute6289.jpg) by lumoplank, CC0.
 - Sunfall: [San Pedro, La Palma, palm tree against mountains](https://commons.wikimedia.org/wiki/File:San_Pedro,_La_Palma,_palm_tree_against_mountains.jpg) by Gerda Arendt, CC0. The lobby map cards are graded crops of those plates.

@@ -1,6 +1,8 @@
 import { maps } from './maps.js';
 
-const key = 'alpha-one-v1';
+const key = 'open-strike-v1';
+// Saves written before the game was renamed. Moved to `key` on first load.
+const legacyKey = 'alpha-one-v1';
 // Earlier builds persisted array positions. Resolve them once, before looking
 // at the playable roster: slot 1 used to be the docks, not Sunfall.
 const legacyMaps = ['blackridge', 'port-ember', 'sunfall'];
@@ -54,10 +56,25 @@ function validMatch(m) {
   );
 }
 
+function read(store) {
+  const current = store.getItem(key);
+  if (current != null) return current;
+  const legacy = store.getItem(legacyKey);
+  if (legacy != null) {
+    try {
+      store.setItem(key, legacy);
+      store.removeItem(legacyKey);
+    } catch {
+      /* Keep the old entry if it cannot be moved. */
+    }
+  }
+  return legacy;
+}
+
 export function load(storage) {
   const profile = { ...defaults, medals: {}, history: [] };
   try {
-    const data = JSON.parse((storage ?? localStorage).getItem(key));
+    const data = JSON.parse(read(storage ?? localStorage));
     if (!data) return profile;
     profile.map = playable(mapId(data.map))?.id ?? defaults.map;
     if (validDifficulty(data.difficulty)) profile.difficulty = data.difficulty;

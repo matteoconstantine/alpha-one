@@ -130,7 +130,7 @@ function service(b, drive, core) {
     );
     for (let i = 0; i < 9; i++) drive.block(black, s * 31.7, 13, 9 + i * 5, 2, 32, 2.6, 0, [0.14]);
     drive.block(iron, s * 31, 10, -91, 2, 18, 136, 0.8);
-    drive.mark('A1', white, s * 32.2, 9, -129, 23, 10, (s * PI) / 2);
+    drive.mark('emblem', white, s * 32.2, 9, -129, 23, 10, (s * PI) / 2);
     for (const z of [-55, -8, 31]) stud(b, s * 28, -22, z, 3.6);
   }
   core.block(black, 0, -6, 0, 67, 19, 79, 5, [0.05]);
@@ -195,7 +195,7 @@ function compact(b, drive, core, kit) {
     for (let i = 0; i < 11; i++) b.block(black, s * 39.4, -6, -279 + i * 11, 3, 54, 5, 1, [0.19]);
     drive.block(iron, s * 37, 16, -8, 2, 11, 135, 0.4);
     for (const z of [-125, -81, 71]) stud(drive, s * 37, 0, z);
-    drive.mark('A1', white, s * 38, -7, 14, 30, 14, (s * PI) / 2);
+    drive.mark('emblem', white, s * 38, -7, 14, 30, 14, (s * PI) / 2);
     core.block(iron, s * 26, -11, -8, 2, 127, 32, 1, [-0.1]);
   }
   core.panel(
@@ -275,7 +275,7 @@ function patrol(b, drive, core, kit) {
     for (const z of [-156, -91, -43, 55]) stud(b, s * 39, 1, z, 5);
     b.block(black, s * 39, 18, -58, 3, 18, 179, 1);
     drive.block(oxide, s * 41, 17, 27, 6, 15, 74, 2);
-    b.mark('A1', white, s * 40, -17, 32, 34, 13, (s * PI) / 2);
+    b.mark('emblem', white, s * 40, -17, 32, 34, 13, (s * PI) / 2);
     for (let i = 0; i < 4; i++) core.block(black, s * 28, -11, -25 + i * 16, 3, 108, 8, 1, [-0.19]);
   }
   for (let i = 0; i < 3; i++) b.block(canvas, 0, -6, -266 - i * 15, 84, 78, 14, 4, [0.07]);

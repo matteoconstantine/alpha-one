@@ -3,7 +3,7 @@
 export const labels = [
   'mesh',
   'seam',
-  'A1',
+  'emblem',
   'ALLIES',
   'CIVIL',
   'service',
@@ -23,13 +23,17 @@ const bone = '#f9eed9',
   ochre = '#f4ae54',
   charcoal = '#202429';
 
-function delta(ctx, x, y, w, h, color) {
+function emblem(ctx, x, y, w, h, color) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(w / 64, h / 54);
   ctx.fillStyle = color;
-  // The split peak from the squad insignia.
-  ctx.fill(new Path2D('M0 53 29 1h7l28 52H49L32 22 15 53z M22 53 32 35l10 18z'));
+  // The broken ring and strike from the game emblem.
+  ctx.fill(
+    new Path2D(
+      'M8.5 35.6 7.6 21.6 14.3 9.3 26.6 2.6 40.6 3.5 37.5 12.0 28.5 11.4 20.7 15.7 16.4 23.5 17.0 32.5z M55.5 18.4 56.4 32.4 49.7 44.7 37.4 51.4 23.4 50.5 26.5 42.0 35.5 42.6 43.3 38.3 47.6 30.5 47.0 21.5z M56.0 3.0 32.0 18.5 8.0 51.0 32.0 35.5z',
+    ),
+  );
   ctx.restore();
 }
 
@@ -80,12 +84,12 @@ function paint(ctx, label) {
       stitches(ctx, 10, '#cbb790');
       stitches(ctx, 48, '#cbb790');
       break;
-    case 'A1':
-      delta(ctx, 22, 9, 212, 46, ochre);
+    case 'emblem':
+      emblem(ctx, 22, 9, 212, 46, ochre);
       break;
     case 'ALLIES':
       stripe(ctx, '#243f59', 0, 0, 256, 64);
-      delta(ctx, 11, 15, 44, 34, ochre);
+      emblem(ctx, 11, 15, 44, 34, ochre);
       type(ctx, label, 64, 49, 179, 34);
       break;
     case 'CIVIL':
@@ -94,7 +98,7 @@ function paint(ctx, label) {
     case 'S/7':
     case 'C/4':
     case 'R/3':
-      delta(ctx, 12, 11, 70, 42, ochre);
+      emblem(ctx, 12, 11, 70, 42, ochre);
       type(ctx, label, 96, 53, 144, 42);
       break;
     case 'register':

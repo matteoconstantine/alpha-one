@@ -328,7 +328,7 @@ document.addEventListener('click', (event) => {
       )?.catch(() =>
         dialog(
           'Fullscreen unavailable',
-          '<p>Open Alpha One in a standalone browser window to use fullscreen.</p>',
+          '<p>Run Open Strike in a standalone browser window to use fullscreen.</p>',
         ),
       );
       break;
